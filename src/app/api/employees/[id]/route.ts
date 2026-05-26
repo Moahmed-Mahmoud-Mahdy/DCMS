@@ -28,7 +28,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     if (body.name || body.email || body.phone || body.password) {
       const userData: any = {}
       if (body.name) userData.name = body.name.trim()
-      if (body.email) userData.email = body.email.trim()
+      if (body.email) userData.email = body.email.toLowerCase().trim()
       if (body.phone !== undefined) userData.phone = body.phone?.trim() || null
       if (body.password) userData.passwordHash = await hashPassword(body.password)
 

@@ -30,7 +30,7 @@ export async function PUT(
     // Update user data
     const updateData: any = {}
     if (name?.trim()) updateData.name = name.trim()
-    if (email?.trim()) updateData.email = email.trim()
+    if (email?.trim()) updateData.email = email.toLowerCase().trim()
     if (typeof isActive === 'boolean') updateData.isActive = isActive
 
     // Update password if provided

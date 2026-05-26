@@ -62,8 +62,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'الاسم والبريد وكلمة المرور مطلوبون' }, { status: 400 })
     }
 
+    // Normalize email to lowercase
+    const normalizedEmail = email.toLowerCase().trim()
+
     // Check email uniqueness
-    const existingUser = await db.user.findUnique({ where: { email: email.trim() } })
+    const existingUser = await db.user.findUnique({ where: { email: normalizedEmail } })
     if (existingUser) {
       return NextResponse.json({ error: 'البريد الإلكتروني مسجل مسبقاً' }, { status: 400 })
     }
@@ -72,7 +75,7 @@ export async function POST(request: NextRequest) {
 
     const user = await db.user.create({
       data: {
-        email: email.trim(),
+        email: normalizedEmail,
         name: name.trim(),
         passwordHash,
         role: 'DOCTOR',
