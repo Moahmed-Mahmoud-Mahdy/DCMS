@@ -1672,3 +1672,357 @@ Stage Summary:
 5. **Advanced search** — filters and sorting on all table views
 6. **Data backup** — export/import database functionality
 7. **SMS notifications** — integrate SMS provider for appointment reminders
+
+---
+Task ID: 10-a
+Agent: Data Backup/Restore & Enhanced Settings Agent
+Task: Data Backup/Restore API + Enhanced Settings Page
+
+Work Log:
+
+### Part 1: Data Backup/Restore API
+
+- **Created Backup API Route** (`src/app/api/backup/route.ts`):
+  - **GET /api/backup** - Export all data as JSON
+    - Requires SUPER_ADMIN authentication (verified via Bearer token + verifyToken)
+    - Exports all 20 tables: users, sessions, doctors, clinics, employees, roles, permissions, rolePermissions, patients, appointments, services, treatments, payments, expenses, cashboxes, inventoryItems, attendance, payrolls, notifications, auditLogs
+    - Returns JSON with structure: `{ exportDate, version: "1.0", data: { ... } }`
+    - Uses Promise.all for parallel fetching of all tables
+    - Returns 403 if not SUPER_ADMIN
+  - **POST /api/backup** - Import/restore data from JSON
+    - Requires SUPER_ADMIN authentication
+    - Validates structure (must have `version` and `data` fields, `users`, `clinics`, `patients`, `appointments` must be arrays)
+    - Deletes existing data in reverse dependency order (20 tables, children first) to respect foreign key constraints
+    - Imports in correct dependency order: users → sessions → doctors → clinics → permissions → roles → employees → rolePermissions → patients → services → inventoryItems → appointments → treatments → payments → expenses → cashboxes → attendance → payrolls → notifications → auditLogs
+    - Returns success message with counts of imported records per table
+    - Error handling with descriptive messages
+
+- **Created Settings Stats API** (`src/app/api/settings/stats/route.ts`):
+  - Lightweight GET endpoint returning record counts for all 17 database tables
+  - Uses Promise.all for parallel count queries
+  - Requires authentication (any role)
+
+### Part 2: Enhanced Settings Page
+
+- **Enhanced Settings Page** (`src/components/settings/settings-page.tsx`):
+
+  1. **Backup/Restore Section** (SUPER_ADMIN only):
+     - "نسخ احتياطي" (Backup) card with Download icon and emerald styling
+     - Clicking triggers GET /api/backup, creates Blob from JSON response, triggers browser download
+     - Downloads file as `dcms-backup-YYYY-MM-DD.json`
+     - Saves last backup date to localStorage (`dcms-last-backup-date`)
+     - "استعادة البيانات" (Restore) card with Upload icon and orange styling
+     - Hidden file input (accept=".json") triggered by button click
+     - File validation (must be .json)
+     - AlertDialog confirmation before restore with warning about data overwrite
+     - Progress indicators (Loader2 spinner) during backup/restore operations
+     - "تاريخ النسخ الاحتياطي" card showing last backup date from localStorage
+     - Invalidates all TanStack Query caches after successful restore
+
+  2. **Enhanced Profile Section**:
+     - Profile image placeholder with gradient circle (from-white/30 to-white/10) showing first letter
+     - "عضو منذ" (Member since) date display with CalendarDays icon, formatted Arabic date
+     - "العيادات المتاحة" showing count of accessible clinics with Building2 icon
+     - Compact edit button text ("تعديل" instead of "تعديل الملف الشخصي")
+
+  3. **New Settings Cards**:
+     - "اللغة" (Language) card with Globe icon — shows current language "العربية", indigo accent
+     - "قاعدة البيانات" (Database) card with Database icon — shows record counts for first 8 tables in a 4-column grid, sky accent
+     - "الأمان والخصوصية" (Security & Privacy) card with Shield icon — shows last password change date, rose accent
+
+  4. **Data Statistics Section** (SUPER_ADMIN only):
+     - 5 small stat cards in responsive grid (2/3/5 columns)
+     - Each card: gradient top strip, icon in colored circle, count number, label
+     - Patients (emerald), Appointments (teal), Services (cyan), Employees (amber), Payments (green)
+     - Fetches from /api/settings/stats endpoint
+
+  - All text in Arabic with RTL layout
+  - Full dark mode support with appropriate color variants
+  - Emerald/teal dental theme maintained throughout
+  - All existing functionality preserved (edit profile, activity stats, navigation cards)
+
+### Testing Results
+- Lint: zero errors ✅
+- Dev server compiles without issues ✅
+- No runtime errors ✅
+
+Stage Summary:
+- Backup/restore API fully functional with SUPER_ADMIN auth
+- Settings page enhanced with backup/restore UI, profile enhancements, new cards, data stats
+- Foreign key constraint handling in correct import order
+- All existing settings page functionality preserved
+- Full RTL Arabic layout with dark mode support
+- Zero lint errors, zero runtime errors
+
+---
+Task ID: 10-b
+Agent: Enhanced Audit Logs & Reports Agent
+Task: Enhanced Audit Logs Page + Enhanced Reports Page
+
+Work Log:
+
+### Part 1: Enhanced Audit Logs Page
+
+- **Activity Heatmap** (`ActivityHeatmap` component):
+  - GitHub-style contribution graph showing last 12 weeks (84 days) of activity
+  - Color intensity: 0=gray-muted, 1-2=emerald-200, 3-5=emerald-400, 6+=emerald-600
+  - Day labels on left side (Arabic day name initials), LTR grid layout
+  - Legend bar showing "أقل" (less) to "أكثر" (more) with color scale
+  - Hover tooltip showing date and activity count
+  - Computed from existing logs data via useMemo
+
+- **Timeline View Toggle**:
+  - Added `viewMode` state: 'table' | 'timeline'
+  - Toggle buttons: "جدول" (Table) with LayoutList icon, "خط زمني" (Timeline) with GitBranch icon
+  - Emerald active state highlighting on toggle buttons
+  - **Timeline View** (`TimelineView` component):
+    - Vertical timeline with emerald gradient line
+    - Date headers with CalendarDays icon in emerald circle + Arabic date format
+    - Each event as a card branching from timeline
+    - Colored dots on timeline: emerald=CREATE, blue=UPDATE, red=DELETE, teal=LOGIN, gray=LOGOUT
+    - Cards show: user avatar, name, action badge with icon, module name, details, time
+    - Subtle hover effect: `hover:shadow-md hover:-translate-y-0.5`
+    - Grouped by date with Arabic date headers
+    - Pagination preserved for timeline view
+
+- **CSV Export Button**:
+  - Uses existing `ExportButton` component from `@/components/ui/export-button`
+  - Exports filtered logs with columns: التاريخ, المستخدم, الإجراء, الوحدة, التفاصيل, IP
+  - CSV data computed from filteredLogs with Arabic-formatted values
+
+- **Quick Date Presets**:
+  - Pill buttons: "اليوم", "هذا الأسبوع", "هذا الشهر", "آخر 3 أشهر"
+  - Each sets dateFrom and dateTo accordingly
+  - Active preset highlighted with emerald background
+  - Arabic calendar week starts on Saturday
+  - Divider between presets and date inputs
+
+- **Enhanced Action Summary Bar**:
+  - `ActionSummaryBar` component below stat cards
+  - Segmented horizontal bar: CREATE (emerald), UPDATE (blue), DELETE (red), LOGIN (teal), LOGOUT (gray)
+  - Each segment width proportional to count
+  - Count labels shown inside segments (>12% width)
+  - Legend with colored dots and counts below the bar
+
+- All existing stat cards, filters, search, and pagination preserved
+- Full Arabic RTL layout with dark mode support
+
+### Part 2: Enhanced Reports Page
+
+- **Area Chart Support (Revenue Report Type)**:
+  - Added 'revenue' as 5th report type: { value: 'revenue', label: 'تحليل الإيرادات', icon: TrendingUp, gradient: 'from-green-500 to-green-600' }
+  - Revenue chart uses AreaChart with gradient fill for income and expenses
+  - Stacked area chart in area mode, line chart in line mode
+  - Linear gradient definitions for smooth fill transitions
+
+- **Chart Type Toggle**:
+  - Tabs component with "خط" (Line) and "مساحة" (Area) options
+  - Available for 'financial' and 'revenue' report types
+  - Emerald active state styling via data-[state=active] classes
+  - `chartType` state: 'line' | 'area'
+  - Passes chartType to renderChart function
+
+- **Quick Date Presets**:
+  - Pill buttons: "اليوم", "هذا الأسبوع", "هذا الشهر", "آخر 3 أشهر", "هذا العام"
+  - Active preset highlighted with emerald background
+  - Placed above date inputs in the date filter card
+  - Arabic calendar week starts on Saturday
+
+- **Comparison Metrics**:
+  - `ComparisonBadge` component showing current value vs previous period
+  - Previous period auto-calculated from date range
+  - Shows percentage change with up/down arrow (ArrowUpRight/ArrowDownRight)
+  - Green badge for positive change, red for negative
+  - 3 comparison metrics: Revenue change, Patient change, Completion rate change
+  - Fetches previous period stats via separate query
+
+- **Enhanced Summary Section (Key Indicators)**:
+  - "أبرز المؤشرات" section with 6 KPI cards in responsive grid
+  - متوسط إيراد يومي (Daily average revenue) - DollarSign icon, emerald
+  - متوسط قيمة الموعد (Average appointment value) - Wallet icon, teal
+  - نسبة الإلغاء (Cancellation rate) - Percent icon, red
+  - معدل نمو المرضى (Patient growth rate) - Users icon, blue
+  - نسبة المصروفات للإيرادات (Expense to revenue ratio) - Scale icon, amber
+  - متوسط مدة العلاج (Average treatment duration) - Timer icon, purple
+  - Each with mini trend indicator (up/down/neutral arrow badge)
+
+- **Better Empty State**:
+  - Larger illustration: 20x20 gradient circle with BarChart3 icon
+  - Descriptive text: "اختر نوع التقرير ونطاق التاريخ لعرض البيانات"
+  - More prominent styling with gradient background circle
+
+- **Updated Reports API** (`src/app/api/reports/route.ts`):
+  - Added 'financial' case: returns income, expenses, revenue data per day
+  - Enhanced 'revenue' case: returns both income and expenses per day for stacked area chart
+  - Both use parallel queries (Promise.all) for payments and expenses
+  - Day-by-day aggregation sorted chronologically
+  - Summary includes total income, expenses, net profit, and payment count
+
+### Lint & Runtime
+- Lint passes with zero errors ✅
+- Dev server compiles without issues ✅
+- No runtime errors ✅
+
+Stage Summary:
+- Audit Logs page enhanced with: Activity Heatmap, Timeline View, CSV Export, Quick Date Presets, Action Summary Bar
+- Reports page enhanced with: Revenue Area Chart, Chart Type Toggle, Quick Date Presets, Comparison Metrics, 6 KPI cards, Better Empty State
+- Reports API updated with 'financial' and enhanced 'revenue' types
+- All existing functionality preserved across both pages
+- Full RTL Arabic layout with dark mode support
+- Zero lint errors, zero runtime errors
+
+---
+Task ID: 10-c
+Agent: i18n Agent
+Task: Create Multi-Language i18n System (Arabic/English Toggle)
+
+Work Log:
+
+### Part 1: Translation Dictionary
+- **Created** `src/lib/translations.ts` with comprehensive bilingual dictionary (150+ keys)
+- Covers: sidebar navigation (7 groups + 20 items), page headers (20 pages), common UI elements (35+), dashboard stats (30+), status labels (11), finance labels (5), roles (3), login form (8+ labels, 4 feature descriptions), branding (2)
+- Dot-notation key system (e.g., `sidebar.dashboard`, `common.search`, `dashboard.goodMorning`)
+- Arabic as primary language, English as secondary
+
+### Part 2: Language Store
+- **Created** `src/stores/language-store.ts` with Zustand + persist middleware
+- `useLanguageStore` hook with `language`, `dir`, `setLanguage()`, `t()` 
+- `setLanguage()` automatically updates `document.documentElement.dir` and `document.documentElement.lang`
+- `t()` function with graceful fallback: current language → Arabic → key itself
+- Language choice persisted to localStorage under `dcms-language` key
+- Default language: Arabic (RTL)
+
+### Part 3: Language Toggle Component
+- **Created** `src/components/layout/language-toggle.tsx`
+- Dropdown with Globe icon (emerald themed)
+- Shows "عربي / Arabic" and "EN / English" options
+- Active language highlighted with emerald background
+
+### Part 4: Header Integration
+- **Modified** `src/components/layout/header.tsx`:
+  - Added LanguageToggle component next to theme toggle
+  - Imported `useLanguageStore` for `t()`, `language`, `dir`
+  - Converted `pageTitles` from hardcoded Arabic to translation key map (`pageTitlesMap`) with runtime `t()` resolution
+  - Translated: breadcrumb home link, search placeholder, clinic selector placeholder, notification popover header/footer/content, user dropdown items, sr-only text
+  - Applied `dir={dir}` to notification popover and user dropdown
+  - Applied `dir`-aware text alignment to user name display
+
+### Part 5: Sidebar Translations
+- **Modified** `src/components/layout/sidebar.tsx`:
+  - Changed `NavItem.label` → `NavItem.labelKey` (translation key)
+  - Changed `NavGroup.title` → `NavGroup.titleKey` (translation key)
+  - All 7 group titles and 20 nav items now use `t()` for rendering
+  - Translated: logo subtitle, search placeholder, version text, logout button, user fallback text
+  - `collapsedGroups` state uses `titleKey` instead of `title`
+
+### Part 6: Dashboard Translations
+- **Modified** `src/components/dashboard/dashboard-page.tsx`:
+  - Imported `useLanguageStore`, added `t()` to component
+  - Converted `APPOINTMENT_LABELS` to `APPOINTMENT_LABEL_KEYS` with runtime `t()` resolution
+  - Translated all stat card titles and subtitles
+  - Translated: greeting messages, section headers, empty states, chart labels, finance labels
+  - All Recharts `name` props use `t()` for revenue/expenses/new patients
+
+### Part 7: Login Form Translations
+- **Modified** `src/components/auth/login-form.tsx`:
+  - Imported `useLanguageStore`, added `t()` and `dir` to component
+  - Converted `features` array to `featureKeys` with `titleKey`/`descriptionKey`
+  - Runtime mapping to translated `features` array
+  - Translated: form title, subtitle, email label, password label, remember me, login button, logging in text, forgot password, online booking, demo accounts, role labels, branding text, copyright
+  - Root container `dir` attribute changes with language selection
+
+### Testing Results
+- Lint: zero errors ✅
+- Dev server: compiles cleanly, no errors ✅
+- All existing functionality preserved ✅
+
+Stage Summary:
+- Complete i18n system with Arabic/English toggle
+- Language persisted to localStorage
+- RTL/LTR direction switching on `<html>` element
+- 150+ translation keys covering all major UI elements
+- Sidebar, header, dashboard, and login form fully translated
+- Zero lint errors, zero runtime errors
+
+---
+
+## Phase 10: Data Backup/Restore, Enhanced Reports & Audit Logs, Multi-Language i18n ✅
+
+### New Features
+| Feature | Description |
+|---------|-------------|
+| **Data Backup API** | GET /api/backup — Export all 20 database tables as structured JSON (SUPER_ADMIN only) |
+| **Data Restore API** | POST /api/backup — Import data from JSON backup with FK-order validation (SUPER_ADMIN only) |
+| **Settings Stats API** | GET /api/settings/stats — Lightweight endpoint returning record counts for 17 tables |
+| **Multi-Language i18n** | Full Arabic/English toggle system with 150+ translation keys, language store with localStorage persistence |
+| **Language Store** | Zustand store with `persist` middleware; auto-updates `document.documentElement.dir` and `lang` |
+| **Language Toggle** | Header dropdown with Globe icon for switching عربي/EN; immediate RTL↔LTR switch |
+| **Activity Heatmap** | GitHub-style contribution grid showing 12 weeks of activity with emerald intensity |
+| **Timeline View** | Vertical timeline with colored dots per action type, date-grouped cards, hover effects |
+| **Quick Date Presets** | "اليوم", "هذا الأسبوع", "هذا الشهر", "آخر 3 أشهر" pill buttons (Audit Logs & Reports) |
+| **Action Summary Bar** | Segmented horizontal bar showing proportional action distribution with color codes |
+| **Revenue Area Chart** | 5th report type "تحليل الإيرادات" with AreaChart, gradient fills, stacked income vs expenses |
+| **Comparison Metrics** | Revenue, patient, and completion rate changes vs previous period with arrows and percentages |
+| **Key Indicators (KPIs)** | 6 cards: daily avg revenue, avg appointment value, cancellation rate, patient growth, expense ratio, avg treatment duration |
+| **Chart Type Toggle** | "خط" (Line) / "مساحة" (Area) toggle for financial and revenue reports |
+| **CSV Export (Audit Logs)** | Export filtered logs with Arabic column headers |
+| **Backup/Restore UI** | Settings page: export backup, restore from file, confirmation dialog, progress indicators, backup history |
+| **Enhanced Settings** | New cards: Language, Database (counts grid), Security & Privacy; profile enhancements |
+
+### Files Created
+| File | Description |
+|------|-------------|
+| `src/app/api/backup/route.ts` | Backup export/import API (GET/POST) |
+| `src/app/api/settings/stats/route.ts` | Settings stats API |
+| `src/stores/language-store.ts` | Language Zustand store with persist |
+| `src/lib/translations.ts` | 150+ translation keys (AR/EN) |
+| `src/components/layout/language-toggle.tsx` | Language toggle dropdown component |
+
+### Files Modified
+| File | Changes |
+|------|---------|
+| `src/components/settings/settings-page.tsx` | Backup/restore section, data statistics, enhanced profile, new settings cards |
+| `src/components/audit-logs/audit-logs-page.tsx` | Activity heatmap, timeline view, quick presets, action summary bar, CSV export |
+| `src/components/reports/reports-page.tsx` | Revenue area chart, comparison metrics, KPIs, chart toggle, quick presets |
+| `src/components/layout/header.tsx` | Language toggle integration, translated elements |
+| `src/components/layout/sidebar.tsx` | All nav labels use translation keys |
+| `src/components/dashboard/dashboard-page.tsx` | Translated stats, greeting, sections |
+| `src/components/auth/login-form.tsx` | Translated form, features, branding |
+
+### QA Testing Results
+- ✅ Login page renders correctly
+- ✅ Dashboard with all stat cards and charts
+- ✅ Audit Logs with heatmap, timeline, presets, export
+- ✅ Reports page with 5 report types, KPIs, comparison
+- ✅ Settings with backup/restore, database counts
+- ✅ Language toggle (Arabic ↔ English) works perfectly
+- ✅ RTL ↔ LTR switch updates document direction
+- ✅ All sidebar labels translate correctly
+- ✅ Zero console errors
+- ✅ Zero lint errors
+- ✅ Backup API exports all 20 tables
+- ✅ Settings stats API returns counts for 17 tables
+
+### Current Assessment
+- ✅ All 16+ modules functional with enhanced UI
+- ✅ Data backup/restore system fully operational
+- ✅ Multi-language support (Arabic/English)
+- ✅ Enhanced Audit Logs with heatmap and timeline
+- ✅ Enhanced Reports with revenue analysis and KPIs
+- ✅ Auth persistence via zustand persist
+- ✅ Global search (Ctrl+K) functional
+- ✅ Dark mode toggle works
+- ✅ Real-time WebSocket notifications
+- ✅ Public online booking page
+- ✅ PDF invoice generation
+- ✅ Zero lint errors, zero runtime errors
+- ✅ Full RTL Arabic with dark mode support
+
+### Priority Recommendations for Next Phase
+1. **WhatsApp/SMS integration** for appointment reminders
+2. **Subscription plans** management for SUPER_ADMIN
+3. **Performance optimization** — lazy loading, code splitting for heavy pages
+4. **Extend translations** — apply i18n to remaining pages (patients, appointments, finance, etc.)
+5. **Advanced search** — filters and sorting on all table views
+6. **Data visualization** — more interactive dashboard widgets
+7. **Drag-and-drop calendar** for appointment scheduling

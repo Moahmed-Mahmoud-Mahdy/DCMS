@@ -24,34 +24,114 @@ export async function GET(request: NextRequest) {
     const end = endDate ? new Date(endDate) : new Date()
 
     switch (type) {
-      case 'revenue': {
-        const payments = await db.payment.findMany({
-          where: {
-            clinicId,
-            paidAt: { gte: start, lte: end },
-          },
-          include: { patient: { select: { name: true } } },
-        })
+      case 'financial': {
+        const [payments, expenses] = await Promise.all([
+          db.payment.findMany({
+            where: {
+              clinicId,
+              paidAt: { gte: start, lte: end },
+            },
+          }),
+          db.expense.findMany({
+            where: {
+              clinicId,
+              date: { gte: start, lte: end },
+            },
+          }),
+        ])
 
-        const totalRevenue = payments.reduce((sum, p) => sum + (p.paid || 0), 0)
-        const chartData = []
-        const dayMap = new Map<string, number>()
+        const dayMap = new Map<string, { income: number; expenses: number }>()
 
         payments.forEach((p) => {
           if (p.paidAt) {
             const day = p.paidAt.toISOString().split('T')[0]
-            dayMap.set(day, (dayMap.get(day) || 0) + p.paid)
+            const existing = dayMap.get(day) || { income: 0, expenses: 0 }
+            existing.income += p.paid
+            dayMap.set(day, existing)
           }
         })
 
-        dayMap.forEach((value, name) => {
-          chartData.push({ name, value })
+        expenses.forEach((e) => {
+          const day = e.date.toISOString().split('T')[0]
+          const existing = dayMap.get(day) || { income: 0, expenses: 0 }
+          existing.expenses += e.amount
+          dayMap.set(day, existing)
         })
+
+        const totalIncome = payments.reduce((sum, p) => sum + (p.paid || 0), 0)
+        const totalExpenses = expenses.reduce((sum, e) => sum + e.amount, 0)
+
+        const chartData = Array.from(dayMap.entries())
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([name, data]) => ({
+            name,
+            income: data.income,
+            expenses: data.expenses,
+            revenue: data.income - data.expenses,
+          }))
 
         return NextResponse.json({
           chartData,
           summary: {
-            'إجمالي الإيرادات': totalRevenue.toLocaleString() + ' ر.س',
+            'إجمالي الإيرادات': totalIncome.toLocaleString() + ' ر.س',
+            'إجمالي المصروفات': totalExpenses.toLocaleString() + ' ر.س',
+            'صافي الربح': (totalIncome - totalExpenses).toLocaleString() + ' ر.س',
+            'عدد المدفوعات': payments.length,
+          },
+        })
+      }
+
+      case 'revenue': {
+        const [payments, expenses] = await Promise.all([
+          db.payment.findMany({
+            where: {
+              clinicId,
+              paidAt: { gte: start, lte: end },
+            },
+          }),
+          db.expense.findMany({
+            where: {
+              clinicId,
+              date: { gte: start, lte: end },
+            },
+          }),
+        ])
+
+        const dayMap = new Map<string, { income: number; expenses: number }>()
+
+        payments.forEach((p) => {
+          if (p.paidAt) {
+            const day = p.paidAt.toISOString().split('T')[0]
+            const existing = dayMap.get(day) || { income: 0, expenses: 0 }
+            existing.income += p.paid
+            dayMap.set(day, existing)
+          }
+        })
+
+        expenses.forEach((e) => {
+          const day = e.date.toISOString().split('T')[0]
+          const existing = dayMap.get(day) || { income: 0, expenses: 0 }
+          existing.expenses += e.amount
+          dayMap.set(day, existing)
+        })
+
+        const totalIncome = payments.reduce((sum, p) => sum + (p.paid || 0), 0)
+        const totalExpenses = expenses.reduce((sum, e) => sum + e.amount, 0)
+
+        const chartData = Array.from(dayMap.entries())
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([name, data]) => ({
+            name,
+            income: data.income,
+            expenses: data.expenses,
+          }))
+
+        return NextResponse.json({
+          chartData,
+          summary: {
+            'إجمالي الإيرادات': totalIncome.toLocaleString() + ' ر.س',
+            'إجمالي المصروفات': totalExpenses.toLocaleString() + ' ر.س',
+            'صافي الربح': (totalIncome - totalExpenses).toLocaleString() + ' ر.س',
             'عدد المدفوعات': payments.length,
           },
         })

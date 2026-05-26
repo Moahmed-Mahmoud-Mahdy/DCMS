@@ -36,9 +36,10 @@ import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Separator } from '@/components/ui/separator'
 import { useTheme } from 'next-themes'
+import { useLanguageStore } from '@/stores/language-store'
 
 interface NavItem {
-  label: string
+  labelKey: string
   page: Page
   icon: React.ElementType
   module?: string
@@ -46,72 +47,72 @@ interface NavItem {
 }
 
 interface NavGroup {
-  title: string
+  titleKey: string
   items: NavItem[]
   defaultOpen?: boolean
 }
 
 const navGroups: NavGroup[] = [
   {
-    title: 'عام',
+    titleKey: 'sidebar.general',
     defaultOpen: true,
     items: [
-      { label: 'لوحة التحكم', page: 'dashboard', icon: LayoutDashboard },
-      { label: 'الإشعارات', page: 'notifications', icon: Bell },
-      { label: 'حجز أونلاين', page: 'booking', icon: CalendarPlus },
+      { labelKey: 'sidebar.dashboard', page: 'dashboard', icon: LayoutDashboard },
+      { labelKey: 'sidebar.notifications', page: 'notifications', icon: Bell },
+      { labelKey: 'sidebar.onlineBooking', page: 'booking', icon: CalendarPlus },
     ],
   },
   {
-    title: 'العيادة',
+    titleKey: 'sidebar.clinic',
     defaultOpen: true,
     items: [
-      { label: 'العيادات', page: 'clinics', icon: Building2, module: 'clinics' },
-      { label: 'المرضى', page: 'patients', icon: Users, module: 'patients' },
-      { label: 'المواعيد', page: 'appointments', icon: CalendarDays, module: 'appointments' },
-      { label: 'الخدمات', page: 'services', icon: Stethoscope, module: 'services' },
+      { labelKey: 'sidebar.clinics', page: 'clinics', icon: Building2, module: 'clinics' },
+      { labelKey: 'sidebar.patients', page: 'patients', icon: Users, module: 'patients' },
+      { labelKey: 'sidebar.appointments', page: 'appointments', icon: CalendarDays, module: 'appointments' },
+      { labelKey: 'sidebar.services', page: 'services', icon: Stethoscope, module: 'services' },
     ],
   },
   {
-    title: 'الموظفين',
+    titleKey: 'sidebar.employees',
     defaultOpen: false,
     items: [
-      { label: 'الموظفين', page: 'employees', icon: UserCog, module: 'employees' },
-      { label: 'الأدوار والصلاحيات', page: 'roles', icon: Shield },
-      { label: 'الحضور', page: 'attendance', icon: Clock },
-      { label: 'الرواتب', page: 'payroll', icon: DollarSign },
+      { labelKey: 'sidebar.employeesList', page: 'employees', icon: UserCog, module: 'employees' },
+      { labelKey: 'sidebar.roles', page: 'roles', icon: Shield },
+      { labelKey: 'sidebar.attendance', page: 'attendance', icon: Clock },
+      { labelKey: 'sidebar.payroll', page: 'payroll', icon: DollarSign },
     ],
   },
   {
-    title: 'المالية',
+    titleKey: 'sidebar.finance',
     defaultOpen: false,
     items: [
-      { label: 'المدفوعات', page: 'payments', icon: CreditCard, module: 'finance' },
-      { label: 'المصروفات', page: 'expenses', icon: Receipt, module: 'finance' },
-      { label: 'الخزنة', page: 'cashbox', icon: Wallet, module: 'finance' },
+      { labelKey: 'sidebar.payments', page: 'payments', icon: CreditCard, module: 'finance' },
+      { labelKey: 'sidebar.expenses', page: 'expenses', icon: Receipt, module: 'finance' },
+      { labelKey: 'sidebar.cashbox', page: 'cashbox', icon: Wallet, module: 'finance' },
     ],
   },
   {
-    title: 'المخزون',
+    titleKey: 'sidebar.inventory',
     defaultOpen: false,
     items: [
-      { label: 'المخزون', page: 'inventory', icon: Package, module: 'inventory' },
+      { labelKey: 'sidebar.inventoryList', page: 'inventory', icon: Package, module: 'inventory' },
     ],
   },
   {
-    title: 'التقارير',
+    titleKey: 'sidebar.reports',
     defaultOpen: false,
     items: [
-      { label: 'التقارير', page: 'reports', icon: BarChart3, module: 'reports' },
+      { labelKey: 'sidebar.reportsList', page: 'reports', icon: BarChart3, module: 'reports' },
     ],
   },
   {
-    title: 'النظام',
+    titleKey: 'sidebar.system',
     defaultOpen: false,
     items: [
-      { label: 'إدارة الأطباء', page: 'doctors', icon: Stethoscope },
-      { label: 'إدارة المستخدمين', page: 'users', icon: Shield },
-      { label: 'سجل النشاطات', page: 'audit-logs', icon: ScrollText },
-      { label: 'الإعدادات', page: 'settings', icon: Settings, module: 'settings' },
+      { labelKey: 'sidebar.doctorManagement', page: 'doctors', icon: Stethoscope },
+      { labelKey: 'sidebar.userManagement', page: 'users', icon: Shield },
+      { labelKey: 'sidebar.auditLogs', page: 'audit-logs', icon: ScrollText },
+      { labelKey: 'sidebar.settings', page: 'settings', icon: Settings, module: 'settings' },
     ],
   },
 ]
@@ -128,8 +129,9 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
   const { canAccessModule } = usePermissions()
   const logoutMutation = useLogout()
   const { theme, setTheme } = useTheme()
+  const { t, dir } = useLanguageStore()
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(
-    new Set(navGroups.filter(g => !g.defaultOpen).map(g => g.title))
+    new Set(navGroups.filter(g => !g.defaultOpen).map(g => g.titleKey))
   )
   const sidebarRef = useRef<HTMLElement>(null)
   const touchStartX = useRef<number>(0)
@@ -172,7 +174,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
     }
   }, [isOpen])
 
-  const roleLabel = user?.role === 'SUPER_ADMIN' ? 'مدير النظام' : user?.role === 'DOCTOR' ? 'طبيب' : 'موظف'
+  const roleLabel = user?.role === 'SUPER_ADMIN' ? t('roles.superAdmin') : user?.role === 'DOCTOR' ? t('roles.doctor') : t('roles.employee')
   const roleColor = user?.role === 'SUPER_ADMIN' ? 'from-purple-500 to-purple-600' : user?.role === 'DOCTOR' ? 'from-emerald-500 to-emerald-600' : 'from-sky-500 to-sky-600'
 
   const isItemVisible = (item: NavItem) => {
@@ -192,11 +194,11 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
     onClose()
   }
 
-  const toggleGroup = (title: string) => {
+  const toggleGroup = (titleKey: string) => {
     setCollapsedGroups(prev => {
       const next = new Set(prev)
-      if (next.has(title)) next.delete(title)
-      else next.add(title)
+      if (next.has(titleKey)) next.delete(titleKey)
+      else next.add(titleKey)
       return next
     })
   }
@@ -237,7 +239,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
           </div>
           <div>
             <h1 className="font-bold text-lg leading-tight tracking-tight">DCMS</h1>
-            <p className="text-emerald-300/80 dark:text-emerald-400/80 text-[11px]">إدارة عيادات الأسنان</p>
+            <p className="text-emerald-300/80 dark:text-emerald-400/80 text-[11px]">{t('sidebar.dentalClinicManagement')}</p>
           </div>
           <Button
             variant="ghost"
@@ -260,7 +262,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
             className="w-full flex items-center gap-2 px-3 py-2 rounded-lg bg-emerald-800/30 dark:bg-gray-800/40 text-emerald-300/70 text-sm hover:bg-emerald-800/50 transition-colors"
           >
             <Search className="w-4 h-4" />
-            <span>بحث...</span>
+            <span>{t('sidebar.search')}</span>
             <kbd className="mr-auto text-[10px] bg-emerald-700/40 dark:bg-gray-700/40 px-1.5 py-0.5 rounded font-mono">⌘K</kbd>
           </button>
         </div>
@@ -270,14 +272,14 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
           {navGroups.map((group) => {
             const visibleItems = group.items.filter(isItemVisible)
             if (visibleItems.length === 0) return null
-            const isCollapsed = collapsedGroups.has(group.title)
+            const isCollapsed = collapsedGroups.has(group.titleKey)
             return (
-              <div key={group.title} className="mb-1">
+              <div key={group.titleKey} className="mb-1">
                 <button
-                  onClick={() => toggleGroup(group.title)}
+                  onClick={() => toggleGroup(group.titleKey)}
                   className="w-full flex items-center justify-between px-5 py-2 text-xs font-medium text-emerald-400/80 dark:text-emerald-500/80 hover:text-emerald-300 transition-colors"
                 >
-                  <span>{group.title}</span>
+                  <span>{t(group.titleKey)}</span>
                   <ChevronDown className={cn(
                     'w-3 h-3 transition-transform duration-200',
                     isCollapsed && '-rotate-90'
@@ -305,7 +307,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
                             'w-[18px] h-[18px] shrink-0 transition-transform duration-200',
                             isActive ? 'scale-110 text-emerald-300' : 'text-emerald-300/60 group-hover:text-emerald-300'
                           )} />
-                          <span className="truncate">{item.label}</span>
+                          <span className="truncate">{t(item.labelKey)}</span>
                           {item.badge ? (
                             <span className="mr-auto bg-red-500 text-white text-[10px] font-bold min-w-[18px] h-[18px] rounded-full flex items-center justify-center px-1">
                               {item.badge > 9 ? '9+' : item.badge}
@@ -323,7 +325,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
 
         {/* Version */}
         <div className="px-6 py-1.5 text-center">
-          <p className="text-[10px] text-emerald-500/40">الإصدار 1.1.0</p>
+          <p className="text-[10px] text-emerald-500/40">{t('sidebar.version')}</p>
         </div>
 
         {/* User info & Actions */}
@@ -333,10 +335,10 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
               'w-10 h-10 rounded-full bg-gradient-to-br flex items-center justify-center text-sm font-bold shadow-md',
               roleColor
             )}>
-              {user?.name?.charAt(0) || 'م'}
+              {user?.name?.charAt(0) || (dir === 'rtl' ? 'م' : 'U')}
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium truncate">{user?.name || 'مستخدم'}</p>
+              <p className="text-sm font-medium truncate">{user?.name || (dir === 'rtl' ? 'مستخدم' : 'User')}</p>
               <p className="text-[11px] text-emerald-400/80">{roleLabel}</p>
             </div>
             <Button
@@ -356,7 +358,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
             disabled={logoutMutation.isPending}
           >
             <LogOut className="w-4 h-4" />
-            <span>تسجيل الخروج</span>
+            <span>{t('sidebar.logout')}</span>
           </Button>
         </div>
       </aside>

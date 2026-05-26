@@ -52,30 +52,32 @@ import {
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb'
 import { useTheme } from 'next-themes'
+import { useLanguageStore } from '@/stores/language-store'
+import { LanguageToggle } from '@/components/layout/language-toggle'
 
-const pageTitles: Record<Page, string> = {
-  dashboard: 'لوحة التحكم',
-  clinics: 'العيادات',
-  'clinic-detail': 'تفاصيل العيادة',
-  employees: 'الموظفين',
-  roles: 'الأدوار والصلاحيات',
-  patients: 'المرضى',
-  'patient-detail': 'تفاصيل المريض',
-  appointments: 'المواعيد',
-  services: 'الخدمات',
-  finance: 'المالية',
-  payments: 'المدفوعات',
-  expenses: 'المصروفات',
-  cashbox: 'الخزنة',
-  inventory: 'المخزون',
-  attendance: 'الحضور',
-  payroll: 'الرواتب',
-  reports: 'التقارير',
-  notifications: 'الإشعارات',
-  'audit-logs': 'سجل النشاطات',
-  settings: 'الإعدادات',
-  'change-password': 'تغيير كلمة المرور',
-  doctors: 'إدارة الأطباء',
+const pageTitlesMap: Record<Page, string> = {
+  dashboard: 'pages.dashboard',
+  clinics: 'pages.clinics',
+  'clinic-detail': 'pages.clinicDetail',
+  employees: 'pages.employees',
+  roles: 'pages.roles',
+  patients: 'pages.patients',
+  'patient-detail': 'pages.patientDetail',
+  appointments: 'pages.appointments',
+  services: 'pages.services',
+  finance: 'pages.finance',
+  payments: 'pages.payments',
+  expenses: 'pages.expenses',
+  cashbox: 'pages.cashbox',
+  inventory: 'pages.inventory',
+  attendance: 'pages.attendance',
+  payroll: 'pages.payroll',
+  reports: 'pages.reports',
+  notifications: 'pages.notifications',
+  'audit-logs': 'pages.auditLogs',
+  settings: 'pages.settings',
+  'change-password': 'pages.changePassword',
+  doctors: 'pages.doctors',
 }
 
 // ── Time-ago formatter (Arabic) ──────────────────────────────────────
@@ -113,16 +115,21 @@ export function Header({ onMenuToggle }: HeaderProps) {
   const logoutMutation = useLogout()
   const queryClient = useQueryClient()
   const { theme, setTheme } = useTheme()
+  const { t, language, dir } = useLanguageStore()
   const [scrolled, setScrolled] = useState(false)
   const { open: searchOpen, setOpen: setSearchOpen } = useGlobalSearchShortcut()
   const [notifOpen, setNotifOpen] = useState(false)
 
+  const pageTitles: Record<Page, string> = Object.fromEntries(
+    Object.entries(pageTitlesMap).map(([key, val]) => [key, t(val)])
+  ) as Record<Page, string>
+
   const roleLabel =
     user?.role === 'SUPER_ADMIN'
-      ? 'مدير النظام'
+      ? t('roles.superAdmin')
       : user?.role === 'DOCTOR'
-        ? 'طبيب'
-        : 'موظف'
+        ? t('roles.doctor')
+        : t('roles.employee')
 
   // Use clinics from the auth store (populated at login for DOCTOR role)
   const doctorClinics = user?.role === 'DOCTOR' ? (user.clinics || []) : []
@@ -241,7 +248,7 @@ export function Header({ onMenuToggle }: HeaderProps) {
         <BreadcrumbList className="flex-nowrap">
           <BreadcrumbItem>
             <BreadcrumbLink onClick={() => navigate('dashboard')} className="cursor-pointer whitespace-nowrap">
-              الرئيسية
+              {t('pages.home')}
             </BreadcrumbLink>
           </BreadcrumbItem>
           {currentPage !== 'dashboard' && (
@@ -273,7 +280,7 @@ export function Header({ onMenuToggle }: HeaderProps) {
         >
           <SelectTrigger className="w-full sm:w-44 h-11 sm:h-9 min-w-0 sm:min-w-[176px]">
             <Building2 className="w-4 h-4 text-emerald-600 ml-1 shrink-0" />
-            <SelectValue placeholder="اختر عيادة" />
+            <SelectValue placeholder={t('common.chooseClinic')} />
           </SelectTrigger>
           <SelectContent>
             {clinics.map((clinic) => (
@@ -292,7 +299,7 @@ export function Header({ onMenuToggle }: HeaderProps) {
         className="hidden md:flex items-center gap-2 h-9 px-3 rounded-md border border-input bg-background hover:bg-accent hover:text-accent-foreground transition-colors text-sm text-muted-foreground w-64 cursor-pointer"
       >
         <Search className="w-4 h-4" />
-        <span className="flex-1 text-right">بحث في المرضى، المواعيد...</span>
+        <span className="flex-1 text-right">{language === 'ar' ? 'بحث في المرضى، المواعيد...' : 'Search patients, appointments...'}</span>
         <kbd className="pointer-events-none inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground">
           Ctrl+K
         </kbd>
@@ -320,8 +327,11 @@ export function Header({ onMenuToggle }: HeaderProps) {
       >
         <Sun className="h-4 w-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
         <Moon className="absolute h-4 w-4 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
-        <span className="sr-only">تبديل المظهر</span>
+        <span className="sr-only">{t('common.toggleTheme')}</span>
       </Button>
+
+      {/* Language Toggle */}
+      <LanguageToggle />
 
       {/* ── Notification Bell with Popover ──────────────────────────── */}
       <Popover open={notifOpen} onOpenChange={setNotifOpen}>
@@ -343,17 +353,17 @@ export function Header({ onMenuToggle }: HeaderProps) {
           align="end"
           sideOffset={8}
           className="w-80 p-0 overflow-hidden"
-          dir="rtl"
+          dir={dir}
         >
           {/* Header */}
           <div className="flex items-center justify-between p-3 border-b bg-gradient-to-l from-emerald-50 to-teal-50 dark:from-emerald-950/40 dark:to-teal-950/40">
             <div className="flex items-center gap-2">
               <Bell className="w-4 h-4 text-emerald-600" />
-              <h3 className="font-semibold text-sm">الإشعارات</h3>
+              <h3 className="font-semibold text-sm">{t('pages.notifications')}</h3>
             </div>
             {notifCount && notifCount > 0 && (
               <Badge variant="secondary" className="text-[10px] bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
-                {notifCount} غير مقروء
+                {notifCount} {t('common.unread')}
               </Badge>
             )}
           </div>
@@ -363,7 +373,7 @@ export function Header({ onMenuToggle }: HeaderProps) {
             {!recentNotifs || recentNotifs.length === 0 ? (
               <div className="py-8 text-center">
                 <Bell className="w-10 h-10 mx-auto text-muted-foreground/30" />
-                <p className="text-sm text-muted-foreground mt-2">لا توجد إشعارات جديدة</p>
+                <p className="text-sm text-muted-foreground mt-2">{t('common.noNewNotifications')}</p>
               </div>
             ) : (
               <div className="divide-y">
@@ -389,7 +399,7 @@ export function Header({ onMenuToggle }: HeaderProps) {
                         e.stopPropagation()
                         markReadMutation.mutate(notif.id)
                       }}
-                      title="تحديد كمقروء"
+                      title={t('common.markAsRead')}
                     >
                       <Check className="w-3 h-3" />
                     </Button>
@@ -409,7 +419,7 @@ export function Header({ onMenuToggle }: HeaderProps) {
                 navigate('notifications')
               }}
             >
-              عرض الكل
+              {t('common.viewAll')}
               <ArrowLeft className="w-3.5 h-3.5" />
             </Button>
           </div>
@@ -417,7 +427,7 @@ export function Header({ onMenuToggle }: HeaderProps) {
       </Popover>
 
       {/* User dropdown - touch-friendly on mobile */}
-      <DropdownMenu dir="rtl">
+      <DropdownMenu dir={dir}>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" className="flex items-center gap-2 px-2 min-h-[44px] sm:min-h-0">
             <Avatar className="h-8 w-8">
@@ -425,7 +435,7 @@ export function Header({ onMenuToggle }: HeaderProps) {
                 {user?.name?.charAt(0) || 'م'}
               </AvatarFallback>
             </Avatar>
-            <div className="hidden sm:block text-right">
+            <div className={`hidden sm:block ${dir === 'rtl' ? 'text-right' : 'text-left'}`}>
               <p className="text-sm font-medium">{user?.name}</p>
               <p className="text-xs text-muted-foreground">{roleLabel}</p>
             </div>
@@ -443,11 +453,11 @@ export function Header({ onMenuToggle }: HeaderProps) {
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={() => navigate('settings')}>
             <User className="w-4 h-4 ml-2" />
-            الملف الشخصي
+            {t('common.profile')}
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => navigate('change-password')}>
             <Lock className="w-4 h-4 ml-2" />
-            تغيير كلمة المرور
+            {t('pages.changePassword')}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
@@ -456,7 +466,7 @@ export function Header({ onMenuToggle }: HeaderProps) {
             className="text-red-600"
           >
             <LogOut className="w-4 h-4 ml-2" />
-            تسجيل الخروج
+            {t('common.logout')}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

@@ -33,6 +33,7 @@ import {
 } from 'lucide-react'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell } from 'recharts'
 import { ScrollText } from 'lucide-react'
+import { useLanguageStore } from '@/stores/language-store'
 
 const APPOINTMENT_COLORS: Record<string, string> = {
   COMPLETED: '#10b981',
@@ -43,18 +44,23 @@ const APPOINTMENT_COLORS: Record<string, string> = {
   NO_SHOW: '#6b7280',
 }
 
-const APPOINTMENT_LABELS: Record<string, string> = {
-  COMPLETED: 'مكتمل',
-  PENDING: 'بانتظار التأكيد',
-  CONFIRMED: 'مؤكد',
-  IN_TREATMENT: 'تحت العلاج',
-  CANCELLED: 'ملغي',
-  NO_SHOW: 'لم يحضر',
+const APPOINTMENT_LABEL_KEYS: Record<string, string> = {
+  COMPLETED: 'status.completed',
+  PENDING: 'status.pendingConfirmation',
+  CONFIRMED: 'status.confirmed',
+  IN_TREATMENT: 'status.inTreatment',
+  CANCELLED: 'status.cancelled',
+  NO_SHOW: 'status.noShow',
 }
 
 export function DashboardPage() {
   const { user, currentClinicId, token } = useAuthStore()
   const navigate = useNavigationStore((s) => s.navigate)
+  const { t } = useLanguageStore()
+
+  const APPOINTMENT_LABELS: Record<string, string> = Object.fromEntries(
+    Object.entries(APPOINTMENT_LABEL_KEYS).map(([key, val]) => [key, t(val)])
+  ) as Record<string, string>
 
   const { data: stats, isLoading } = useQuery({
     queryKey: ['dashboard-stats', currentClinicId],
@@ -154,10 +160,10 @@ export function DashboardPage() {
   // Greeting based on time of day
   const getGreeting = () => {
     const hour = new Date().getHours()
-    if (hour >= 5 && hour < 12) return { text: 'صباح الخير', icon: Sunrise, color: 'text-amber-500' }
-    if (hour >= 12 && hour < 17) return { text: 'مساء الخير', icon: Sun, color: 'text-orange-500' }
-    if (hour >= 17 && hour < 21) return { text: 'مساء الخير', icon: Moon, color: 'text-indigo-500' }
-    return { text: 'مساء الخير', icon: Moon, color: 'text-slate-400' }
+    if (hour >= 5 && hour < 12) return { text: t('dashboard.goodMorning'), icon: Sunrise, color: 'text-amber-500' }
+    if (hour >= 12 && hour < 17) return { text: t('dashboard.goodEvening'), icon: Sun, color: 'text-orange-500' }
+    if (hour >= 17 && hour < 21) return { text: t('dashboard.goodEvening'), icon: Moon, color: 'text-indigo-500' }
+    return { text: t('dashboard.goodEvening'), icon: Moon, color: 'text-slate-400' }
   }
 
   const greeting = getGreeting()
@@ -229,7 +235,7 @@ export function DashboardPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard
-            title="إجمالي الأطباء"
+            title={t('dashboard.totalDoctors')}
             value={stats?.totalDoctors ?? 0}
             icon={Stethoscope}
             gradient="from-emerald-500 to-emerald-600"
@@ -239,7 +245,7 @@ export function DashboardPage() {
             onClick={() => navigate('employees')}
           />
           <StatCard
-            title="إجمالي العيادات"
+            title={t('dashboard.totalClinics')}
             value={stats?.totalClinics ?? 0}
             icon={Building2}
             gradient="from-teal-500 to-teal-600"
@@ -249,7 +255,7 @@ export function DashboardPage() {
             onClick={() => navigate('clinics')}
           />
           <StatCard
-            title="مواعيد اليوم"
+            title={t('dashboard.todayAppointments')}
             value={stats?.todayAppointments ?? 0}
             icon={CalendarDays}
             gradient="from-teal-500 to-teal-600"
@@ -259,7 +265,7 @@ export function DashboardPage() {
             onClick={() => navigate('appointments')}
           />
           <StatCard
-            title="إجمالي المرضى"
+            title={t('dashboard.totalPatients')}
             value={stats?.totalPatients ?? 0}
             icon={Users}
             gradient="from-cyan-500 to-cyan-600"
@@ -275,8 +281,8 @@ export function DashboardPage() {
           {/* Revenue chart - takes 2 columns */}
           <Card className="shadow-sm lg:col-span-2">
             <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle>نظرة عامة على الإيرادات</CardTitle>
-              <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-full">آخر 7 أيام</span>
+              <CardTitle>{t('dashboard.revenueOverview')}</CardTitle>
+              <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-full">{t('dashboard.last7DaysShort')}</span>
             </CardHeader>
             <CardContent>
               {revenueData && revenueData.length > 0 ? (
@@ -292,12 +298,12 @@ export function DashboardPage() {
                         boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
                       }}
                     />
-                    <Line type="monotone" dataKey="revenue" stroke="#10b981" strokeWidth={2} name="الإيرادات" dot={false} />
-                    <Line type="monotone" dataKey="expenses" stroke="#ef4444" strokeWidth={2} name="المصروفات" dot={false} />
+                    <Line type="monotone" dataKey="revenue" stroke="#10b981" strokeWidth={2} name={t('finance.revenue')} dot={false} />
+                    <Line type="monotone" dataKey="expenses" stroke="#ef4444" strokeWidth={2} name={t('finance.expenses')} dot={false} />
                   </LineChart>
                 </ResponsiveContainer>
               ) : (
-                <EmptyState icon={DollarSign} message="لا توجد بيانات حتى الآن" />
+                <EmptyState icon={DollarSign} message={t('dashboard.noDataYet')} />
               )}
             </CardContent>
           </Card>
@@ -305,7 +311,7 @@ export function DashboardPage() {
           {/* Appointment Status Donut Chart */}
           <Card className="shadow-sm">
             <CardHeader className="pb-2">
-              <CardTitle className="text-base">توزيع حالات المواعيد</CardTitle>
+              <CardTitle className="text-base">{t('dashboard.appointmentStatusDistribution')}</CardTitle>
             </CardHeader>
             <CardContent>
               {donutData.length > 0 && totalAppointments > 0 ? (
@@ -341,7 +347,7 @@ export function DashboardPage() {
                     {/* Center text */}
                     <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
                       <p className="text-2xl font-bold text-foreground">{totalAppointments}</p>
-                      <p className="text-[10px] text-muted-foreground">إجمالي المواعيد</p>
+                      <p className="text-[10px] text-muted-foreground">{t('dashboard.totalAppointments')}</p>
                     </div>
                   </div>
                   {/* Legend */}
@@ -356,7 +362,7 @@ export function DashboardPage() {
                   </div>
                 </div>
               ) : (
-                <EmptyState icon={CalendarDays} message="لا توجد بيانات" />
+                <EmptyState icon={CalendarDays} message={t('common.noData')} />
               )}
             </CardContent>
           </Card>
@@ -367,9 +373,9 @@ export function DashboardPage() {
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-base flex items-center gap-2">
               <Users className="w-4 h-4 text-emerald-600" />
-              نمو المرضى
+              {t('dashboard.patientGrowth')}
             </CardTitle>
-            <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-full">آخر 7 أيام</span>
+            <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-full">{t('dashboard.last7DaysShort')}</span>
           </CardHeader>
           <CardContent>
             {patientGrowthData && patientGrowthData.length > 0 ? (
@@ -385,7 +391,7 @@ export function DashboardPage() {
                           boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
                           fontSize: '12px',
                         }}
-                        formatter={(value: number) => [value, 'المرضى الجدد']}
+                        formatter={(value: number) => [value, t('dashboard.newPatients')]}
                       />
                       <Line
                         type="monotone"
@@ -394,7 +400,7 @@ export function DashboardPage() {
                         strokeWidth={2}
                         dot={{ fill: '#10b981', r: 3, strokeWidth: 0 }}
                         activeDot={{ r: 5, fill: '#10b981' }}
-                        name="المرضى"
+                        name={t('dashboard.newPatients')}
                       />
                     </LineChart>
                   </ResponsiveContainer>
@@ -403,19 +409,19 @@ export function DashboardPage() {
                   <p className="text-3xl font-bold text-emerald-600 dark:text-emerald-400">
                     {patientGrowthData.reduce((sum, d) => sum + d.patients, 0)}
                   </p>
-                  <p className="text-xs text-muted-foreground">مريض جديد</p>
-                  <p className="text-[10px] text-muted-foreground">هذا الأسبوع</p>
+                  <p className="text-xs text-muted-foreground">{t('dashboard.newPatient')}</p>
+                  <p className="text-[10px] text-muted-foreground">{t('dashboard.thisWeek')}</p>
                 </div>
               </div>
             ) : (
               <div className="flex items-center gap-6">
                 <div className="flex-1 h-[120px] flex items-center justify-center">
-                  <EmptyState icon={Users} message="لا توجد بيانات" />
+                  <EmptyState icon={Users} message={t('common.noData')} />
                 </div>
                 <div className="text-center shrink-0">
                   <p className="text-3xl font-bold text-emerald-600 dark:text-emerald-400">0</p>
-                  <p className="text-xs text-muted-foreground">مريض جديد</p>
-                  <p className="text-[10px] text-muted-foreground">هذا الأسبوع</p>
+                  <p className="text-xs text-muted-foreground">{t('dashboard.newPatient')}</p>
+                  <p className="text-[10px] text-muted-foreground">{t('dashboard.thisWeek')}</p>
                 </div>
               </div>
             )}
@@ -427,7 +433,7 @@ export function DashboardPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <ScrollText className="w-5 h-5 text-emerald-600" />
-              النشاط الأخير
+              {t('dashboard.recentActivity')}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -453,7 +459,7 @@ export function DashboardPage() {
                 })}
               </div>
             ) : (
-              <EmptyState icon={ScrollText} message="لا يوجد نشاط حديث" />
+              <EmptyState icon={ScrollText} message={t('dashboard.noRecentActivity')} />
             )}
           </CardContent>
         </Card>
@@ -480,7 +486,7 @@ export function DashboardPage() {
       {/* Main Stat Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <StatCard
-          title="إجمالي العيادات"
+          title={t('dashboard.totalClinics')}
           value={stats?.totalClinics ?? 0}
           icon={Building2}
           gradient="from-emerald-500 to-emerald-600"
@@ -489,7 +495,7 @@ export function DashboardPage() {
           onClick={() => navigate('clinics')}
         />
         <StatCard
-          title="مواعيد اليوم"
+          title={t('dashboard.todayAppointments')}
           value={stats?.todayAppointments ?? 0}
           icon={CalendarDays}
           gradient="from-teal-500 to-teal-600"
@@ -499,7 +505,7 @@ export function DashboardPage() {
           onClick={() => navigate('appointments')}
         />
         <StatCard
-          title="إيرادات اليوم"
+          title={t('dashboard.revenueToday')}
           value={`${(stats?.revenueToday ?? 0).toLocaleString()} ر.س`}
           icon={TrendingUp}
           gradient="from-green-500 to-green-600"
@@ -509,7 +515,7 @@ export function DashboardPage() {
           onClick={() => navigate('payments')}
         />
         <StatCard
-          title="مصروفات اليوم"
+          title={t('dashboard.expensesToday')}
           value={`${(stats?.expensesToday ?? 0).toLocaleString()} ر.س`}
           icon={TrendingDown}
           gradient="from-red-400 to-red-500"
@@ -519,7 +525,7 @@ export function DashboardPage() {
           onClick={() => navigate('expenses')}
         />
         <StatCard
-          title="تنبيهات المخزون"
+          title={t('dashboard.lowStockAlerts')}
           value={stats?.lowStockAlerts ?? 0}
           icon={Package}
           gradient="from-orange-400 to-orange-500"
@@ -536,25 +542,25 @@ export function DashboardPage() {
           icon={UserPlus}
           iconBg="bg-emerald-50 dark:bg-emerald-900/30"
           iconColor="text-emerald-600 dark:text-emerald-400"
-          title="مرضى جدد هذا الأسبوع"
+          title={t('dashboard.newPatientsThisWeek')}
           value={patientGrowthData ? patientGrowthData.reduce((sum, d) => sum + d.patients, 0) : 0}
-          subtitle="خلال آخر 7 أيام"
+          subtitle={t('dashboard.last7Days')}
         />
         <MiniStatCard
           icon={DollarSign}
           iconBg="bg-teal-50 dark:bg-teal-900/30"
           iconColor="text-teal-600 dark:text-teal-400"
-          title="متوسط قيمة العلاج"
+          title={t('dashboard.averageTreatmentValue')}
           value={`${averageTreatmentValue.toLocaleString()} ر.س`}
-          subtitle="بناءً على الإيرادات والمواعيد"
+          subtitle={t('dashboard.basedOnRevenueAndAppointments')}
         />
         <MiniStatCard
           icon={XCircle}
           iconBg="bg-red-50 dark:bg-red-900/30"
           iconColor="text-red-600 dark:text-red-400"
-          title="معدل الإلغاء"
+          title={t('dashboard.cancellationRate')}
           value={`${cancellationRate}%`}
-          subtitle="ملغي + لم يحضر من إجمالي المواعيد"
+          subtitle={t('dashboard.cancelledPlusNoShowOfTotal')}
         />
       </div>
 
@@ -564,8 +570,8 @@ export function DashboardPage() {
           icon={UserPlus}
           iconBg="bg-emerald-50 dark:bg-emerald-900/30"
           iconColor="text-emerald-600"
-          title="إضافة مريض"
-          subtitle="تسجيل مريض جديد"
+          title={t('dashboard.addPatient')}
+          subtitle={t('dashboard.registerNewPatient')}
           gradient="hover:from-emerald-50 hover:to-transparent dark:hover:from-emerald-900/20"
           onClick={() => navigate('patients')}
         />
@@ -573,8 +579,8 @@ export function DashboardPage() {
           icon={CalendarPlus}
           iconBg="bg-blue-50 dark:bg-blue-900/30"
           iconColor="text-blue-600"
-          title="حجز موعد"
-          subtitle="موعد جديد لمريض"
+          title={t('dashboard.bookAppointment')}
+          subtitle={t('dashboard.newAppointmentForPatient')}
           gradient="hover:from-blue-50 hover:to-transparent dark:hover:from-blue-900/20"
           onClick={() => navigate('appointments')}
         />
@@ -583,8 +589,8 @@ export function DashboardPage() {
             icon={Plus}
             iconBg="bg-teal-50 dark:bg-teal-900/30"
             iconColor="text-teal-600"
-            title="إضافة عيادة"
-            subtitle="عيادة جديدة"
+            title={t('dashboard.addClinic')}
+            subtitle={t('dashboard.newClinic')}
             gradient="hover:from-teal-50 hover:to-transparent dark:hover:from-teal-900/20"
             onClick={() => navigate('clinics')}
           />
@@ -598,10 +604,10 @@ export function DashboardPage() {
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle className="flex items-center gap-2">
               <Clock className="w-5 h-5 text-emerald-600" />
-              مواعيد اليوم
+              {t('dashboard.todaySchedule')}
             </CardTitle>
             <Button variant="ghost" size="sm" onClick={() => navigate('appointments')} className="text-emerald-600">
-              عرض الكل
+              {t('common.viewAll')}
             </Button>
           </CardHeader>
           <CardContent>
@@ -659,7 +665,7 @@ export function DashboardPage() {
                 </div>
               </div>
             ) : (
-              <EmptyState icon={CalendarDays} message="لا توجد مواعيد لهذا اليوم" />
+              <EmptyState icon={CalendarDays} message={t('dashboard.noAppointmentsToday')} />
             )}
           </CardContent>
         </Card>
@@ -669,7 +675,7 @@ export function DashboardPage() {
           <CardHeader className="pb-2">
             <CardTitle className="text-base flex items-center gap-2">
               <Activity className="w-4 h-4 text-emerald-600" />
-              توزيع حالات المواعيد
+              {t('dashboard.appointmentStatusDistribution')}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -706,7 +712,7 @@ export function DashboardPage() {
                   {/* Center text */}
                   <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
                     <p className="text-2xl font-bold text-foreground">{totalAppointments}</p>
-                    <p className="text-[10px] text-muted-foreground">إجمالي المواعيد</p>
+                    <p className="text-[10px] text-muted-foreground">{t('dashboard.totalAppointments')}</p>
                   </div>
                 </div>
                 {/* Legend */}
@@ -721,7 +727,7 @@ export function DashboardPage() {
                 </div>
               </div>
             ) : (
-              <EmptyState icon={CalendarDays} message="لا توجد بيانات" />
+              <EmptyState icon={CalendarDays} message={t('common.noData')} />
             )}
           </CardContent>
         </Card>
@@ -732,8 +738,8 @@ export function DashboardPage() {
         {/* Revenue Bar Chart */}
         <Card className="shadow-sm lg:col-span-2">
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle>الإيرادات والمصروفات</CardTitle>
-            <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-full">آخر 7 أيام</span>
+            <CardTitle>{t('dashboard.revenueAndExpenses')}</CardTitle>
+            <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-full">{t('dashboard.last7DaysShort')}</span>
           </CardHeader>
           <CardContent>
             {revenueData && revenueData.length > 0 ? (
@@ -749,12 +755,12 @@ export function DashboardPage() {
                       boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
                     }}
                   />
-                  <Bar dataKey="revenue" fill="#10b981" name="الإيرادات" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="expenses" fill="#ef4444" name="المصروفات" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="revenue" fill="#10b981" name={t('finance.revenue')} radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="expenses" fill="#ef4444" name={t('finance.expenses')} radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             ) : (
-              <EmptyState icon={DollarSign} message="لا توجد بيانات حتى الآن" />
+              <EmptyState icon={DollarSign} message={t('dashboard.noDataYet')} />
             )}
           </CardContent>
         </Card>
@@ -764,7 +770,7 @@ export function DashboardPage() {
           <CardHeader className="pb-2">
             <CardTitle className="text-base flex items-center gap-2">
               <TrendingUp className="w-4 h-4 text-emerald-600" />
-              اتجاه الإيرادات
+              {t('dashboard.revenueTrend')}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -781,7 +787,7 @@ export function DashboardPage() {
                           boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
                           fontSize: '11px',
                         }}
-                        formatter={(value: number) => [`${value.toLocaleString()} ر.س`, 'الإيرادات']}
+                        formatter={(value: number) => [`${value.toLocaleString()} ر.س`, t('finance.revenue')]}
                       />
                       <Line
                         type="monotone"
@@ -790,7 +796,7 @@ export function DashboardPage() {
                         strokeWidth={2}
                         dot={{ fill: '#10b981', r: 2, strokeWidth: 0 }}
                         activeDot={{ r: 4, fill: '#10b981' }}
-                        name="الإيرادات"
+                        name={t('finance.revenue')}
                       />
                     </LineChart>
                   </ResponsiveContainer>
@@ -800,12 +806,12 @@ export function DashboardPage() {
                   {revenueTrendIsUp ? (
                     <div className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
                       <ArrowUpRight className="w-5 h-5" />
-                      <span className="text-sm font-bold">متصاعد</span>
+                      <span className="text-sm font-bold">{t('dashboard.trendingUp')}</span>
                     </div>
                   ) : (
                     <div className="flex items-center gap-1 text-red-500 dark:text-red-400">
                       <ArrowDownRight className="w-5 h-5" />
-                      <span className="text-sm font-bold">تنازلي</span>
+                      <span className="text-sm font-bold">{t('dashboard.trendingDown')}</span>
                     </div>
                   )}
                 </div>
@@ -813,18 +819,18 @@ export function DashboardPage() {
                   <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
                     {revenueData.reduce((sum, d) => sum + d.revenue, 0).toLocaleString()}
                   </p>
-                  <p className="text-xs text-muted-foreground">إجمالي إيرادات الأسبوع (ر.س)</p>
+                  <p className="text-xs text-muted-foreground">{t('dashboard.weeklyRevenueTotal')}</p>
                 </div>
                 {/* Expenses summary */}
                 <div className="mt-2 w-full px-2">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-muted-foreground">إجمالي المصروفات</span>
+                    <span className="text-muted-foreground">{t('dashboard.totalExpenses')}</span>
                     <span className="font-semibold text-red-500">
                       {revenueData.reduce((sum, d) => sum + d.expenses, 0).toLocaleString()} ر.س
                     </span>
                   </div>
                   <div className="flex items-center justify-between text-xs mt-1">
-                    <span className="text-muted-foreground">صافي الربح</span>
+                    <span className="text-muted-foreground">{t('dashboard.netProfit')}</span>
                     <span className={`font-semibold ${revenueData.reduce((sum, d) => sum + d.revenue - d.expenses, 0) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500'}`}>
                       {revenueData.reduce((sum, d) => sum + d.revenue - d.expenses, 0).toLocaleString()} ر.س
                     </span>
@@ -832,7 +838,7 @@ export function DashboardPage() {
                 </div>
               </div>
             ) : (
-              <EmptyState icon={TrendingUp} message="لا توجد بيانات" />
+              <EmptyState icon={TrendingUp} message={t('common.noData')} />
             )}
           </CardContent>
         </Card>
@@ -841,9 +847,9 @@ export function DashboardPage() {
       {/* Recent Appointments */}
       <Card className="shadow-sm">
         <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle>المواعيد الأخيرة</CardTitle>
+          <CardTitle>{t('dashboard.recentAppointments')}</CardTitle>
           <Button variant="ghost" size="sm" onClick={() => navigate('appointments')}>
-            عرض الكل
+            {t('common.viewAll')}
           </Button>
         </CardHeader>
         <CardContent>
@@ -871,7 +877,7 @@ export function DashboardPage() {
               ))}
             </div>
           ) : (
-            <EmptyState icon={CalendarDays} message="لا توجد مواعيد حديثة" />
+            <EmptyState icon={CalendarDays} message={t('dashboard.noRecentAppointments')} />
           )}
         </CardContent>
       </Card>
@@ -881,7 +887,7 @@ export function DashboardPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <ScrollText className="w-5 h-5 text-emerald-600" />
-            النشاط الأخير
+            {t('dashboard.recentActivity')}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -907,7 +913,7 @@ export function DashboardPage() {
               })}
             </div>
           ) : (
-            <EmptyState icon={ScrollText} message="لا يوجد نشاط حديث" />
+            <EmptyState icon={ScrollText} message={t('dashboard.noRecentActivity')} />
           )}
         </CardContent>
       </Card>

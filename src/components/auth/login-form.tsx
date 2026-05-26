@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useLogin } from '@/hooks/use-auth'
 import { useNavigationStore } from '@/stores/navigation-store'
+import { useLanguageStore } from '@/stores/language-store'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -10,35 +11,35 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Stethoscope, Mail, Lock, Loader2, AlertCircle, ChevronDown, ChevronUp, Heart, CalendarDays, SmilePlus, BarChart3, Shield, CalendarPlus } from 'lucide-react'
 
-const features = [
+const featureKeys = [
   {
     icon: CalendarDays,
-    title: 'إدارة المواعيد',
-    description: 'جدولة وتتبع مواعيد المرضى بسهولة مع إشعارات ذكية',
+    titleKey: 'login.feature.appointmentManagement',
+    descriptionKey: 'login.feature.appointmentManagementDesc',
     iconBg: 'bg-emerald-100 dark:bg-emerald-900/30',
     iconColor: 'text-emerald-600 dark:text-emerald-400',
     border: 'border-emerald-200 dark:border-emerald-800/30',
   },
   {
     icon: SmilePlus,
-    title: 'خريطة الأسنان',
-    description: 'رسم بياني تفاعلي لتتبع حالة كل سن وعلاجاته',
+    titleKey: 'login.feature.dentalChart',
+    descriptionKey: 'login.feature.dentalChartDesc',
     iconBg: 'bg-teal-100 dark:bg-teal-900/30',
     iconColor: 'text-teal-600 dark:text-teal-400',
     border: 'border-teal-200 dark:border-teal-800/30',
   },
   {
     icon: BarChart3,
-    title: 'التقارير المالية',
-    description: 'تقارير مفصلة عن الإيرادات والمصروفات والأرباح',
+    titleKey: 'login.feature.financialReports',
+    descriptionKey: 'login.feature.financialReportsDesc',
     iconBg: 'bg-cyan-100 dark:bg-cyan-900/30',
     iconColor: 'text-cyan-600 dark:text-cyan-400',
     border: 'border-cyan-200 dark:border-cyan-800/30',
   },
   {
     icon: Shield,
-    title: 'نظام الصلاحيات',
-    description: 'تحكم كامل بصلاحيات المستخدمين والأدوار المخصصة',
+    titleKey: 'login.feature.permissionsSystem',
+    descriptionKey: 'login.feature.permissionsSystemDesc',
     iconBg: 'bg-amber-100 dark:bg-amber-900/30',
     iconColor: 'text-amber-600 dark:text-amber-400',
     border: 'border-amber-200 dark:border-amber-800/30',
@@ -51,6 +52,13 @@ export function LoginForm() {
   const [rememberMe, setRememberMe] = useState(false)
   const [showDemo, setShowDemo] = useState(false)
   const loginMutation = useLogin()
+  const { t, dir } = useLanguageStore()
+
+  const features = featureKeys.map(f => ({
+    ...f,
+    title: t(f.titleKey),
+    description: t(f.descriptionKey),
+  }))
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -58,7 +66,7 @@ export function LoginForm() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center relative overflow-hidden bg-gradient-to-br from-emerald-50 via-teal-50 to-cyan-50 dark:from-gray-950 dark:via-emerald-950 dark:to-gray-950 p-4" dir="rtl">
+    <div className="min-h-screen flex items-center justify-center relative overflow-hidden bg-gradient-to-br from-emerald-50 via-teal-50 to-cyan-50 dark:from-gray-950 dark:via-emerald-950 dark:to-gray-950 p-4" dir={dir}>
       {/* Animated gradient background */}
       <div className="absolute inset-0 overflow-hidden">
         <div className="absolute -top-40 -right-40 w-80 h-80 bg-emerald-200/40 dark:bg-emerald-800/20 rounded-full blur-3xl animate-pulse" />
@@ -105,7 +113,7 @@ export function LoginForm() {
             <h1 className="text-4xl font-bold bg-gradient-to-r from-emerald-700 to-teal-600 dark:from-emerald-400 dark:to-teal-400 bg-clip-text text-transparent">
               DCMS
             </h1>
-            <p className="text-gray-500 dark:text-gray-400 mt-2 text-lg">نظام إدارة عيادات الأسنان</p>
+            <p className="text-gray-500 dark:text-gray-400 mt-2 text-lg">{t('brand.name')}</p>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
@@ -142,7 +150,7 @@ export function LoginForm() {
             <h1 className="text-3xl font-bold bg-gradient-to-r from-emerald-700 to-teal-600 dark:from-emerald-400 dark:to-teal-400 bg-clip-text text-transparent">
               DCMS
             </h1>
-            <p className="text-gray-500 dark:text-gray-400 mt-1 text-sm">نظام إدارة عيادات الأسنان</p>
+            <p className="text-gray-500 dark:text-gray-400 mt-1 text-sm">{t('brand.name')}</p>
           </div>
 
           {/* Desktop branding inside form area */}
@@ -159,8 +167,8 @@ export function LoginForm() {
           {/* Login Card - glass morphism */}
           <Card className="shadow-2xl border-0 bg-white/70 dark:bg-gray-900/70 backdrop-blur-xl animate-fade-in-up" style={{ animationDelay: '0.1s' }}>
             <CardHeader className="pb-4">
-              <h2 className="text-xl font-semibold text-center">تسجيل الدخول</h2>
-              <p className="text-sm text-muted-foreground text-center">أدخل بياناتك للوصول إلى حسابك</p>
+              <h2 className="text-xl font-semibold text-center">{t('login.title')}</h2>
+              <p className="text-sm text-muted-foreground text-center">{t('login.subtitle')}</p>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleSubmit} className="space-y-4">
@@ -168,13 +176,13 @@ export function LoginForm() {
                   <div className="flex items-center gap-2 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg text-red-700 dark:text-red-400 text-sm animate-fade-in-up">
                     <AlertCircle className="w-4 h-4 shrink-0" />
                     <span>
-                      {loginMutation.error?.message || 'فشل تسجيل الدخول. تحقق من بيانات الاعتماد.'}
+                      {loginMutation.error?.message || t('login.loginFailed')}
                     </span>
                   </div>
                 )}
 
                 <div className="space-y-2">
-                  <Label htmlFor="email">البريد الإلكتروني</Label>
+                  <Label htmlFor="email">{t('login.emailLabel')}</Label>
                   <div className="relative">
                     <Mail className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                     <Input
@@ -192,9 +200,9 @@ export function LoginForm() {
 
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <Label htmlFor="password">كلمة المرور</Label>
+                    <Label htmlFor="password">{t('login.passwordLabel')}</Label>
                     <span className="text-xs text-muted-foreground">
-                      نسيت كلمة المرور؟
+                      {t('login.forgotPassword')}
                     </span>
                   </div>
                   <div className="relative">
@@ -221,7 +229,7 @@ export function LoginForm() {
                     className="data-[state=checked]:bg-emerald-600 data-[state=checked]:border-emerald-600"
                   />
                   <Label htmlFor="remember" className="text-sm text-muted-foreground cursor-pointer select-none">
-                    تذكرني
+                    {t('login.rememberMe')}
                   </Label>
                 </div>
 
@@ -233,10 +241,10 @@ export function LoginForm() {
                   {loginMutation.isPending ? (
                     <>
                       <Loader2 className="w-4 h-4 ml-2 animate-spin" />
-                      جاري تسجيل الدخول...
+                      {t('login.loggingIn')}
                     </>
                   ) : (
-                    'تسجيل الدخول'
+                    t('login.title')
                   )}
                 </Button>
               </form>
@@ -250,7 +258,7 @@ export function LoginForm() {
                   onClick={() => useNavigationStore.getState().navigate('booking')}
                 >
                   <CalendarPlus className="w-4 h-4" />
-                  حجز موعد أونلاين
+                  {t('login.onlineBooking')}
                 </Button>
               </div>
 
@@ -261,7 +269,7 @@ export function LoginForm() {
                   className="flex items-center justify-between w-full text-xs text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 transition-colors"
                   onClick={() => setShowDemo(!showDemo)}
                 >
-                  <span className="font-medium">حسابات تجريبية</span>
+                  <span className="font-medium">{t('login.demoAccounts')}</span>
                   {showDemo ? (
                     <ChevronUp className="w-3.5 h-3.5" />
                   ) : (
@@ -271,15 +279,15 @@ export function LoginForm() {
                 {showDemo && (
                   <div className="mt-3 p-3 bg-gray-50/80 dark:bg-gray-800/50 backdrop-blur-sm rounded-lg border text-xs space-y-2 animate-fade-in-up">
                     <div className="flex items-center justify-between text-gray-600 dark:text-gray-400">
-                      <span>مدير النظام</span>
+                      <span>{t('roles.superAdmin')}</span>
                       <span dir="ltr" className="font-mono text-[11px]">admin@dcms.com / admin123</span>
                     </div>
                     <div className="flex items-center justify-between text-gray-600 dark:text-gray-400">
-                      <span>طبيب</span>
+                      <span>{t('roles.doctor')}</span>
                       <span dir="ltr" className="font-mono text-[11px]">doctor@dcms.com / doctor123</span>
                     </div>
                     <div className="flex items-center justify-between text-gray-600 dark:text-gray-400">
-                      <span>موظف</span>
+                      <span>{t('roles.employee')}</span>
                       <span dir="ltr" className="font-mono text-[11px]">receptionist@dcms.com / employee123</span>
                     </div>
                   </div>
@@ -290,7 +298,7 @@ export function LoginForm() {
 
           {/* Footer text */}
           <p className="text-center text-xs text-gray-400 dark:text-gray-500 mt-6 animate-fade-in-up" style={{ animationDelay: '0.2s' }}>
-            © 2025 DCMS - نظام إدارة عيادات الأسنان
+            {t('brand.copyright')}
           </p>
         </div>
 
