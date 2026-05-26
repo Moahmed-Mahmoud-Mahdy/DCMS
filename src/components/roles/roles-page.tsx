@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@/stores/auth-store'
 import { Card, CardContent } from '@/components/ui/card'
@@ -20,7 +20,29 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 import { Checkbox } from '@/components/ui/checkbox'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { Shield, Plus, Edit, Users } from 'lucide-react'
+import {
+  Shield,
+  Plus,
+  Edit,
+  Users,
+  Search,
+  ShieldCheck,
+  CheckCircle2,
+  Lock,
+  UserCog,
+  Stethoscope,
+  Crown,
+  Eye,
+  Pencil,
+  Trash2,
+  Archive,
+  XCircle,
+  Download,
+  Settings,
+  CreditCard,
+  Package,
+  CalendarDays,
+} from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
 
 const permissionModules = [
@@ -72,11 +94,50 @@ const permissionLabels: Record<string, string> = {
   'settings.update': 'تحديث',
 }
 
+// ── Module icons ─────────────────────────────────────────────────────
+const moduleIconMap: Record<string, React.ElementType> = {
+  patients: Users,
+  appointments: CalendarDays,
+  finance: CreditCard,
+  inventory: Package,
+  employees: UserCog,
+  clinics: Settings,
+  services: Stethoscope,
+  reports: Download,
+  settings: Settings,
+}
+
+// ── System roles ─────────────────────────────────────────────────────
+const SYSTEM_ROLES = ['SUPER_ADMIN', 'DOCTOR', 'EMPLOYEE']
+
+// ── Stat Card ────────────────────────────────────────────────────────
+function StatCard({ icon: Icon, label, value, gradient }: {
+  icon: React.ElementType; label: string; value: string | number; gradient: string
+}) {
+  return (
+    <Card className="relative overflow-hidden transition-shadow hover:shadow-md">
+      <CardContent className="p-4">
+        <div className="flex items-center gap-3">
+          <div className={`w-11 h-11 rounded-xl flex items-center justify-center bg-gradient-to-br ${gradient} text-white`}>
+            <Icon className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-2xl font-bold leading-none">{value}</p>
+            <p className="text-xs text-muted-foreground mt-0.5">{label}</p>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
+// ── Main Component ───────────────────────────────────────────────────
 export function RolesPage() {
   const { token, currentClinicId } = useAuthStore()
   const queryClient = useQueryClient()
   const [showForm, setShowForm] = useState(false)
   const [editingRole, setEditingRole] = useState<any>(null)
+  const [searchQuery, setSearchQuery] = useState('')
 
   const { data: roles, isLoading } = useQuery({
     queryKey: ['roles', currentClinicId],
@@ -144,10 +205,71 @@ export function RolesPage() {
     },
   })
 
+  // ── Computed stats ─────────────────────────────────────────────────
+  const stats = useMemo(() => {
+    const all = roles || []
+    const totalRoles = all.length
+    const systemRoles = all.filter((r: any) => SYSTEM_ROLES.includes(r.name)).length
+    const customRoles = totalRoles - systemRoles
+    const totalPermissions = all.reduce((sum: number, r: any) => sum + (r.permissions?.length || 0), 0)
+    return { totalRoles, systemRoles, customRoles, totalPermissions }
+  }, [roles])
+
+  // ── Filtered roles ─────────────────────────────────────────────────
+  const filteredRoles = useMemo(() => {
+    const all = roles || []
+    if (!searchQuery) return all
+    const q = searchQuery.toLowerCase()
+    return all.filter((r: any) =>
+      r.name?.toLowerCase().includes(q) ||
+      r.description?.toLowerCase().includes(q)
+    )
+  }, [roles, searchQuery])
+
+  // ── Get permissions for a role grouped by module ───────────────────
+  const getRolePermissionNames = (role: any): string[] => {
+    if (!role.permissions) return []
+    return role.permissions.map((p: any) => p.permission?.name || p.permissionId)
+  }
+
+  // ── Group permissions by module for a role ─────────────────────────
+  const getPermissionsByModule = (role: any) => {
+    const permNames = getRolePermissionNames(role)
+    const grouped: { module: string; label: string; count: number; total: number }[] = []
+    
+    for (const mod of permissionModules) {
+      const matched = mod.permissions.filter(p => permNames.includes(p))
+      if (matched.length > 0) {
+        grouped.push({
+          module: mod.name,
+          label: mod.label,
+          count: matched.length,
+          total: mod.permissions.length,
+        })
+      }
+    }
+    return grouped
+  }
+
+  // ── Is system role ─────────────────────────────────────────────────
+  const isSystemRole = (role: any) => SYSTEM_ROLES.includes(role.name)
+
+  // ── Role icon based on name ────────────────────────────────────────
+  const getRoleIcon = (role: any): React.ElementType => {
+    if (role.name === 'SUPER_ADMIN') return Crown
+    if (role.name === 'DOCTOR') return Stethoscope
+    if (role.name === 'EMPLOYEE') return UserCog
+    return Shield
+  }
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" dir="rtl">
+      {/* ── Header ─────────────────────────────────────────────────── */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <h2 className="text-2xl font-bold">الأدوار والصلاحيات</h2>
+        <h2 className="text-2xl font-bold flex items-center gap-2">
+          <ShieldCheck className="w-6 h-6 text-emerald-600" />
+          الأدوار والصلاحيات
+        </h2>
         <Button
           className="bg-emerald-600 hover:bg-emerald-700"
           onClick={() => {
@@ -160,66 +282,198 @@ export function RolesPage() {
         </Button>
       </div>
 
+      {/* ── Summary Statistics ──────────────────────────────────────── */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <StatCard
+          icon={Shield}
+          label="إجمالي الأدوار"
+          value={stats.totalRoles}
+          gradient="from-emerald-500 to-emerald-700"
+        />
+        <StatCard
+          icon={Lock}
+          label="أدوار النظام"
+          value={stats.systemRoles}
+          gradient="from-teal-500 to-teal-700"
+        />
+        <StatCard
+          icon={UserCog}
+          label="أدوار مخصصة"
+          value={stats.customRoles}
+          gradient="from-green-500 to-green-700"
+        />
+        <StatCard
+          icon={CheckCircle2}
+          label="إجمالي الصلاحيات"
+          value={stats.totalPermissions}
+          gradient="from-amber-500 to-amber-700"
+        />
+      </div>
+
+      {/* ── Search ─────────────────────────────────────────────────── */}
+      <div className="relative max-w-xs">
+        <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+        <Input
+          placeholder="بحث بالاسم أو الوصف..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          className="pr-9"
+        />
+      </div>
+
+      {/* ── Content ────────────────────────────────────────────────── */}
       {isLoading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {[1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-40 rounded-xl" />
+            <Skeleton key={i} className="h-52 rounded-xl" />
           ))}
         </div>
-      ) : !roles || roles.length === 0 ? (
-        <Card>
-          <CardContent className="py-12 text-center text-muted-foreground">
-            <Shield className="w-12 h-12 mx-auto mb-3 opacity-30" />
-            <p>لا توجد أدوار</p>
+      ) : !filteredRoles || filteredRoles.length === 0 ? (
+        /* ── Better Empty State ─────────────────────────────────────── */
+        <Card className="border-dashed border-2">
+          <CardContent className="py-16 text-center">
+            <div className="w-20 h-20 rounded-full bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center mx-auto mb-4">
+              <Shield className="w-10 h-10 text-emerald-500 dark:text-emerald-400" />
+            </div>
+            <p className="text-lg font-medium text-muted-foreground">
+              {searchQuery ? 'لا توجد أدوار تطابق البحث' : 'لا توجد أدوار'}
+            </p>
+            <p className="text-sm text-muted-foreground/70 mt-1">
+              {searchQuery
+                ? 'جرب تغيير كلمات البحث'
+                : 'أضف أدوارًا مخصصة لتحكم أفضل في الصلاحيات'}
+            </p>
+            {!searchQuery && (
+              <Button
+                className="mt-4 bg-emerald-600 hover:bg-emerald-700"
+                onClick={() => {
+                  setEditingRole(null)
+                  setShowForm(true)
+                }}
+              >
+                <Plus className="w-4 h-4 ml-1" />
+                إضافة دور جديد
+              </Button>
+            )}
           </CardContent>
         </Card>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {roles.map((role: any) => (
-            <Card key={role.id} className="hover:shadow-md transition-shadow">
-              <CardContent className="p-4">
-                <div className="flex items-start justify-between mb-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-emerald-100 flex items-center justify-center">
-                      <Shield className="w-5 h-5 text-emerald-600" />
-                    </div>
-                    <div>
-                      <h3 className="font-semibold">{role.name}</h3>
-                      {role.description && (
-                        <p className="text-xs text-muted-foreground">{role.description}</p>
-                      )}
+          {filteredRoles.map((role: any, index: number) => {
+            const isSys = isSystemRole(role)
+            const RoleIcon = getRoleIcon(role)
+            const permByModule = getPermissionsByModule(role)
+            const permCount = role.permissions?.length || 0
+            
+            return (
+              <Card
+                key={role.id}
+                className={`
+                  overflow-hidden hover:shadow-lg transition-all duration-300
+                  ${isSys ? 'border-teal-200 dark:border-teal-800' : 'border-emerald-200 dark:border-emerald-800'}
+                `}
+                style={{ animationDelay: `${index * 60}ms` }}
+              >
+                {/* ── Gradient Header ─────────────────────────────────── */}
+                <div className={`
+                  h-2
+                  ${isSys
+                    ? 'bg-gradient-to-l from-teal-500 via-teal-400 to-teal-600'
+                    : 'bg-gradient-to-l from-emerald-500 via-emerald-400 to-emerald-600'
+                  }
+                `} />
+
+                <CardContent className="p-4">
+                  {/* ── Role Header ────────────────────────────────────── */}
+                  <div className="flex items-start justify-between mb-3">
+                    <div className="flex items-center gap-3">
+                      <div className={`
+                        w-11 h-11 rounded-xl flex items-center justify-center
+                        ${isSys
+                          ? 'bg-gradient-to-br from-teal-500 to-teal-700 text-white'
+                          : 'bg-gradient-to-br from-emerald-500 to-emerald-700 text-white'
+                        }
+                      `}>
+                        <RoleIcon className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h3 className="font-semibold">{role.name}</h3>
+                          {isSys && (
+                            <Badge className="bg-teal-100 text-teal-700 dark:bg-teal-900/50 dark:text-teal-300 text-[10px] px-1.5 py-0">
+                              دور نظام
+                            </Badge>
+                          )}
+                          {role.isDefault && !isSys && (
+                            <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
+                              افتراضي
+                            </Badge>
+                          )}
+                        </div>
+                        {role.description && (
+                          <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">{role.description}</p>
+                        )}
+                      </div>
                     </div>
                   </div>
-                  {role.isDefault && (
-                    <Badge variant="secondary">افتراضي</Badge>
+
+                  {/* ── Permissions by Module ──────────────────────────── */}
+                  {permByModule.length > 0 && (
+                    <div className="mb-3">
+                      <div className="flex items-center gap-1.5 mb-2">
+                        <Lock className="w-3.5 h-3.5 text-muted-foreground" />
+                        <span className="text-xs font-medium text-muted-foreground">الصلاحيات</span>
+                        <Badge variant="outline" className="text-[10px] h-5 px-1.5 ml-1">
+                          {permCount}
+                        </Badge>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {permByModule.map((mod) => {
+                          const ModIcon = moduleIconMap[mod.module] || Shield
+                          return (
+                            <div
+                              key={mod.module}
+                              className={`
+                                flex items-center gap-1 px-2 py-1 rounded-md text-xs
+                                ${isSys
+                                  ? 'bg-teal-50 text-teal-700 dark:bg-teal-950/40 dark:text-teal-300'
+                                  : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                                }
+                              `}
+                            >
+                              <ModIcon className="w-3 h-3" />
+                              <span>{mod.label}</span>
+                              <span className="opacity-60">({mod.count}/{mod.total})</span>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </div>
                   )}
-                </div>
 
-                <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                  <span>الصلاحيات: {role.permissions?.length || 0}</span>
-                  <span className="flex items-center gap-1">
-                    <Users className="w-3.5 h-3.5" />
-                    {role.employees?.length || 0} موظف
-                  </span>
-                </div>
-
-                <div className="mt-3 pt-3 border-t">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-xs"
-                    onClick={() => {
-                      setEditingRole(role)
-                      setShowForm(true)
-                    }}
-                  >
-                    <Edit className="w-3.5 h-3.5 ml-1" />
-                    تعديل
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+                  {/* ── Footer ─────────────────────────────────────────── */}
+                  <div className="flex items-center justify-between pt-3 border-t">
+                    <span className="flex items-center gap-1 text-sm text-muted-foreground">
+                      <Users className="w-3.5 h-3.5" />
+                      {role.employees?.length || 0} موظف
+                    </span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-xs gap-1 hover:text-emerald-600"
+                      onClick={() => {
+                        setEditingRole(role)
+                        setShowForm(true)
+                      }}
+                    >
+                      <Edit className="w-3.5 h-3.5" />
+                      تعديل
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )
+          })}
         </div>
       )}
 
@@ -300,7 +554,10 @@ function RoleFormDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[85vh]" dir="rtl">
         <DialogHeader>
-          <DialogTitle>{role ? 'تعديل الدور' : 'إضافة دور جديد'}</DialogTitle>
+          <DialogTitle className="flex items-center gap-2">
+            <Shield className="w-5 h-5 text-emerald-600" />
+            {role ? 'تعديل الدور' : 'إضافة دور جديد'}
+          </DialogTitle>
           <DialogDescription className="sr-only">
             {role ? 'نموذج تعديل بيانات الدور والصلاحيات' : 'نموذج إضافة دور جديد مع الصلاحيات'}
           </DialogDescription>
@@ -318,10 +575,18 @@ function RoleFormDialog({
           </div>
 
           <div className="space-y-3">
-            <Label>الصلاحيات</Label>
+            <div className="flex items-center justify-between">
+              <Label>الصلاحيات</Label>
+              <Badge variant="outline" className="text-xs">
+                {selectedPermissions.length} صلاحية محددة
+              </Badge>
+            </div>
             <ScrollArea className="h-80 border rounded-lg p-4">
               {permissionModules.map((module) => {
                 const allSelected = module.permissions.every((p) => selectedPermissions.includes(p))
+                const someSelected = module.permissions.some((p) => selectedPermissions.includes(p))
+                const ModIcon = moduleIconMap[module.name] || Shield
+                
                 return (
                   <div key={module.name} className="mb-4 last:mb-0">
                     <div className="flex items-center gap-2 mb-2">
@@ -329,21 +594,36 @@ function RoleFormDialog({
                         checked={allSelected}
                         onCheckedChange={() => toggleModule(module)}
                       />
+                      <ModIcon className={`w-4 h-4 ${someSelected ? 'text-emerald-600' : 'text-muted-foreground'}`} />
                       <span className="font-medium text-sm">{module.label}</span>
+                      {someSelected && !allSelected && (
+                        <span className="text-[10px] text-muted-foreground">
+                          ({module.permissions.filter(p => selectedPermissions.includes(p)).length}/{module.permissions.length})
+                        </span>
+                      )}
                     </div>
                     <div className="flex flex-wrap gap-2 mr-6">
-                      {module.permissions.map((perm) => (
-                        <label
-                          key={perm}
-                          className="flex items-center gap-1.5 text-sm cursor-pointer"
-                        >
-                          <Checkbox
-                            checked={selectedPermissions.includes(perm)}
-                            onCheckedChange={() => togglePermission(perm)}
-                          />
-                          <span>{permissionLabels[perm] || perm}</span>
-                        </label>
-                      ))}
+                      {module.permissions.map((perm) => {
+                        const isSelected = selectedPermissions.includes(perm)
+                        return (
+                          <label
+                            key={perm}
+                            className={`
+                              flex items-center gap-1.5 text-sm cursor-pointer px-2 py-0.5 rounded-md transition-colors
+                              ${isSelected
+                                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                                : 'text-muted-foreground hover:bg-muted'
+                              }
+                            `}
+                          >
+                            <Checkbox
+                              checked={isSelected}
+                              onCheckedChange={() => togglePermission(perm)}
+                            />
+                            <span>{permissionLabels[perm] || perm}</span>
+                          </label>
+                        )
+                      })}
                     </div>
                   </div>
                 )

@@ -195,3 +195,75 @@
 .print-only {
   display: none;
 }
+
+/* Page transition */
+@keyframes pageSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-page-in {
+  animation: pageSlideIn 0.25s ease-out;
+}
+
+/* Tooltip styles */
+[data-state="delayed-open"] {
+  z-index: 9999;
+}
+
+/* Focus visible ring */
+*:focus-visible {
+  outline: 2px solid oklch(0.646 0.222 41.116 / 50%);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Mobile touch improvements */
+@media (max-width: 640px) {
+  button, a, [role="button"] {
+    -webkit-tap-highlight-color: transparent;
+  }
+  
+  input, select, textarea {
+    font-size: 16px !important; /* Prevent iOS zoom */
+  }
+}
+
+/* Smooth transitions for theme toggle */
+html {
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* Glass morphism effect */
+.glass {
+  background: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.dark .glass {
+  background: rgba(17, 24, 39, 0.7);
+}
+
+/* Stat card hover effect */
+.stat-card-hover {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.stat-card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px -5px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+}
+
+/* Gradient text */
+.gradient-text {
+  background: linear-gradient(135deg, oklch(0.646 0.222 41.116), oklch(0.6 0.118 184.704));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}

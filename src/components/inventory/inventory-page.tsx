@@ -48,6 +48,7 @@ import {
   BarChart3,
 } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
+import { ExportButton } from '@/components/ui/export-button'
 
 // ── Stat Card ────────────────────────────────────────────────────────
 function StatCard({ icon: Icon, label, value, sub, colorClass, accent }: {
@@ -189,10 +190,35 @@ export function InventoryPage() {
           <Boxes className="w-6 h-6 text-emerald-600" />
           المخزون
         </h2>
-        <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => { setEditingItem(null); setShowForm(true) }}>
-          <Plus className="w-4 h-4 ml-1" />
-          إضافة عنصر
-        </Button>
+        <div className="flex items-center gap-2">
+          <ExportButton
+            data={filteredItems.map((item: any) => {
+              const isOut = item.quantity === 0
+              const isLow = !isOut && item.quantity <= item.minQuantity
+              return {
+                name: item.name,
+                category: categoryLabels[item.category] || item.category || '-',
+                quantity: item.quantity,
+                minQuantity: item.minQuantity,
+                unitPrice: item.unitPrice || 0,
+                status: isOut ? 'نفذ' : isLow ? 'منخفض' : 'متوفر',
+              }
+            })}
+            filename={`المخزون_${new Date().toISOString().split('T')[0]}`}
+            columns={[
+              { key: 'name', label: 'الاسم' },
+              { key: 'category', label: 'الفئة' },
+              { key: 'quantity', label: 'الكمية' },
+              { key: 'minQuantity', label: 'الحد الأدنى' },
+              { key: 'unitPrice', label: 'السعر' },
+              { key: 'status', label: 'الحالة' },
+            ]}
+          />
+          <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => { setEditingItem(null); setShowForm(true) }}>
+            <Plus className="w-4 h-4 ml-1" />
+            إضافة عنصر
+          </Button>
+        </div>
       </div>
 
       {/* ── Summary Statistics ──────────────────────────────────────── */}

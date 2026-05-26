@@ -55,6 +55,7 @@ import {
   UserCircle,
 } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
+import { ExportButton } from '@/components/ui/export-button'
 
 // Avatar color palette
 const AVATAR_COLORS = [
@@ -284,6 +285,23 @@ export function PatientsPage() {
               <SelectItem value="archived">مؤرشفة</SelectItem>
             </SelectContent>
           </Select>
+          <ExportButton
+            data={patients.map((p: any) => ({
+              name: p.name,
+              phone: p.phone || '',
+              email: p.email || '',
+              gender: p.gender === 'male' ? 'ذكر' : p.gender === 'female' ? 'أنثى' : '',
+              isArchived: p.isArchived ? 'مؤرشفة' : 'نشط',
+            }))}
+            filename={`المرضى_${new Date().toISOString().split('T')[0]}`}
+            columns={[
+              { key: 'name', label: 'الاسم' },
+              { key: 'phone', label: 'الهاتف' },
+              { key: 'email', label: 'البريد' },
+              { key: 'gender', label: 'الجنس' },
+              { key: 'isArchived', label: 'الحالة' },
+            ]}
+          />
           <Button
             className="bg-emerald-600 hover:bg-emerald-700"
             onClick={() => {

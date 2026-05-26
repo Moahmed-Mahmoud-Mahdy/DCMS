@@ -67,6 +67,7 @@ import {
   ArrowUpRight,
 } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
+import { ExportButton } from '@/components/ui/export-button'
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, addMonths, subMonths, isToday } from 'date-fns'
 import { ar } from 'date-fns/locale'
 
@@ -288,6 +289,23 @@ export function AppointmentsPage() {
               </TabsTrigger>
             </TabsList>
           </Tabs>
+          <ExportButton
+            data={appointments.map((a: any) => ({
+              patientName: a.patient?.name || a.patientName || '-',
+              serviceName: a.service?.name || a.serviceName || '-',
+              date: a.date ? new Date(a.date).toLocaleDateString('ar') : '-',
+              time: `${a.startTime || ''}-${a.endTime || ''}`,
+              status: statusLabels[a.status]?.label || a.status,
+            }))}
+            filename={`المواعيد_${new Date().toISOString().split('T')[0]}`}
+            columns={[
+              { key: 'patientName', label: 'المريض' },
+              { key: 'serviceName', label: 'الخدمة' },
+              { key: 'date', label: 'التاريخ' },
+              { key: 'time', label: 'الوقت' },
+              { key: 'status', label: 'الحالة' },
+            ]}
+          />
           <Button
             className="bg-emerald-600 hover:bg-emerald-700"
             onClick={() => {

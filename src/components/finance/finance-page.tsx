@@ -52,6 +52,7 @@ import {
 } from 'lucide-react'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts'
 import { toast } from '@/hooks/use-toast'
+import { ExportButton } from '@/components/ui/export-button'
 
 export function FinancePage() {
   const { token, currentClinicId } = useAuthStore()
@@ -269,6 +270,25 @@ function PaymentsTab() {
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-lg font-semibold">المدفوعات</h3>
         <div className="flex items-center gap-2">
+          <ExportButton
+            data={(payments || []).map((p: any) => ({
+              patientName: p.patient?.name || '-',
+              amount: p.amount || 0,
+              paid: p.paid || 0,
+              remaining: p.remaining || 0,
+              method: p.method === 'cash' ? 'نقدي' : p.method === 'card' ? 'بطاقة' : 'تحويل',
+              status: statusLabels[p.status]?.label || p.status,
+            }))}
+            filename={`المدفوعات_${new Date().toISOString().split('T')[0]}`}
+            columns={[
+              { key: 'patientName', label: 'المريض' },
+              { key: 'amount', label: 'المبلغ' },
+              { key: 'paid', label: 'المدفوع' },
+              { key: 'remaining', label: 'المتبقي' },
+              { key: 'method', label: 'الطريقة' },
+              { key: 'status', label: 'الحالة' },
+            ]}
+          />
           <Button
             variant="outline"
             className="gap-1.5 text-emerald-700 border-emerald-200 hover:bg-emerald-50"
