@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigationStore, type Page } from '@/stores/navigation-store'
 import { useAuthStore } from '@/stores/auth-store'
 import { useLogout } from '@/hooks/use-auth'
-import { cn } from '@/lib/utils'
+import { GlobalSearch, useGlobalSearchShortcut } from '@/components/layout/global-search'
 import {
   Menu,
   Bell,
@@ -17,10 +17,8 @@ import {
   Building2,
   Moon,
   Sun,
-  Check,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import {
   Select,
   SelectContent,
@@ -84,7 +82,7 @@ export function Header({ onMenuToggle }: HeaderProps) {
   const queryClient = useQueryClient()
   const { theme, setTheme } = useTheme()
   const [scrolled, setScrolled] = useState(false)
-  const [searchFocused, setSearchFocused] = useState(false)
+  const { open: searchOpen, setOpen: setSearchOpen } = useGlobalSearchShortcut()
 
   const roleLabel =
     user?.role === 'SUPER_ADMIN'
@@ -154,12 +152,12 @@ export function Header({ onMenuToggle }: HeaderProps) {
   }
 
   // Scroll listener for shadow
-  useState(() => {
+  useEffect(() => {
     if (typeof window === 'undefined') return
     const handleScroll = () => setScrolled(window.scrollY > 10)
     window.addEventListener('scroll', handleScroll)
     return () => window.removeEventListener('scroll', handleScroll)
-  })
+  }, [])
 
   return (
     <header className={`sticky top-0 z-30 bg-white/80 dark:bg-gray-900/80 backdrop-blur-sm border-b px-4 lg:px-6 h-16 flex items-center gap-4 transition-shadow duration-300 ${scrolled ? 'shadow-md' : ''}`}>
@@ -222,16 +220,31 @@ export function Header({ onMenuToggle }: HeaderProps) {
         </Select>
       )}
 
-      {/* Search */}
-      <div className={`hidden md:flex relative transition-all duration-300 ${searchFocused ? 'w-96' : 'w-64'}`}>
-        <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-        <Input
-          placeholder="بحث..."
-          className="w-full pr-9 h-9 transition-all duration-300"
-          onFocus={() => setSearchFocused(true)}
-          onBlur={() => setSearchFocused(false)}
-        />
-      </div>
+      {/* Search Trigger */}
+      <button
+        type="button"
+        onClick={() => setSearchOpen(true)}
+        className="hidden md:flex items-center gap-2 h-9 px-3 rounded-md border border-input bg-background hover:bg-accent hover:text-accent-foreground transition-colors text-sm text-muted-foreground w-64 cursor-pointer"
+      >
+        <Search className="w-4 h-4" />
+        <span className="flex-1 text-right">بحث في المرضى، المواعيد...</span>
+        <kbd className="pointer-events-none inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground">
+          Ctrl+K
+        </kbd>
+      </button>
+
+      {/* Mobile search trigger */}
+      <Button
+        variant="ghost"
+        size="icon"
+        className="md:hidden h-9 w-9"
+        onClick={() => setSearchOpen(true)}
+      >
+        <Search className="w-5 h-5" />
+      </Button>
+
+      {/* Global Search Dialog */}
+      <GlobalSearch open={searchOpen} onOpenChange={setSearchOpen} />
 
       {/* Theme Toggle */}
       <Button

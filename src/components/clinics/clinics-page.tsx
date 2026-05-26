@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@/stores/auth-store'
 import { useNavigationStore } from '@/stores/navigation-store'
@@ -25,11 +25,72 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Plus, Building2, Phone, Mail, MapPin, Edit, Archive, ArchiveRestore, Eye, Users } from 'lucide-react'
+import { Plus, Building2, Phone, Mail, MapPin, Edit, Archive, ArchiveRestore, Eye, Users, Clock, CheckCircle, Archive as ArchiveIcon, Stethoscope } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
 
+function StatCard({
+  title,
+  value,
+  icon: Icon,
+  gradient,
+}: {
+  title: string
+  value: number
+  icon: React.ElementType
+  gradient: string
+}) {
+  return (
+    <Card className="overflow-hidden border-0 shadow-sm hover:shadow-lg transition-all duration-300 hover:-translate-y-0.5 hover:scale-[1.02]">
+      <CardContent className="p-0">
+        <div className={`bg-gradient-to-br ${gradient} p-4 text-white`}>
+          <div className="flex items-center justify-between mb-3">
+            <div className="w-10 h-10 rounded-lg flex items-center justify-center bg-white/20">
+              <Icon className="w-5 h-5 text-white" />
+            </div>
+          </div>
+          <p className="text-2xl font-bold">{value}</p>
+          <p className="text-sm text-white/80 mt-1">{title}</p>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
+function formatWorkingHours(wh: string | object): string {
+  if (!wh) return ''
+  if (typeof wh === 'string') {
+    try {
+      const parsed = JSON.parse(wh)
+      return formatWorkingHoursObj(parsed)
+    } catch {
+      return wh
+    }
+  }
+  return formatWorkingHoursObj(wh)
+}
+
+function formatWorkingHoursObj(obj: Record<string, any>): string {
+  const dayMap: Record<string, string> = {
+    saturday: 'السبت', sunday: 'الأحد', monday: 'الاثنين',
+    tuesday: 'الثلاثاء', wednesday: 'الأربعاء', thursday: 'الخميس', friday: 'الجمعة',
+  }
+  try {
+    const days = Object.entries(obj)
+    if (days.length === 0) return ''
+    const firstDay = days[0]
+    const lastDay = days[days.length - 1]
+    const firstOpen = (firstDay[1] as any)?.open || '09:00'
+    const lastClose = (lastDay[1] as any)?.close || '17:00'
+    const firstDayName = dayMap[firstDay[0]] || firstDay[0]
+    const lastDayName = dayMap[lastDay[0]] || lastDay[0]
+    return `${firstDayName} - ${lastDayName}: ${firstOpen} - ${lastClose}`
+  } catch {
+    return JSON.stringify(obj)
+  }
+}
+
 export function ClinicsPage() {
-  const { token, user, currentClinicId } = useAuthStore()
+  const { token, user, currentClinicId, setCurrentClinic } = useAuthStore()
   const navigate = useNavigationStore((s) => s.navigate)
   const queryClient = useQueryClient()
   const [showForm, setShowForm] = useState(false)
@@ -46,6 +107,17 @@ export function ClinicsPage() {
       return res.json()
     },
   })
+
+  // Compute stats
+  const stats = useMemo(() => {
+    const all = clinics || []
+    return {
+      total: all.length,
+      active: all.filter((c: any) => c.isActive).length,
+      archived: all.filter((c: any) => !c.isActive).length,
+      totalPatients: all.reduce((sum: number, c: any) => sum + (c._count?.patients ?? c.patients?.length ?? 0), 0),
+    }
+  }, [clinics])
 
   const createMutation = useMutation({
     mutationFn: async (data: any) => {
@@ -156,121 +228,204 @@ export function ClinicsPage() {
         </div>
       </div>
 
+      {/* Statistics Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard
+          title="إجمالي العيادات"
+          value={stats.total}
+          icon={Building2}
+          gradient="from-emerald-500 to-emerald-600"
+        />
+        <StatCard
+          title="العيادات النشطة"
+          value={stats.active}
+          icon={CheckCircle}
+          gradient="from-teal-500 to-teal-600"
+        />
+        <StatCard
+          title="العيادات المؤرشفة"
+          value={stats.archived}
+          icon={ArchiveIcon}
+          gradient="from-gray-400 to-gray-500"
+        />
+        <StatCard
+          title="إجمالي المرضى"
+          value={stats.totalPatients}
+          icon={Users}
+          gradient="from-green-500 to-green-600"
+        />
+      </div>
+
       {isLoading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {[1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-48 rounded-xl" />
+            <Skeleton key={i} className="h-56 rounded-xl" />
           ))}
         </div>
       ) : filteredClinics.length === 0 ? (
-        <Card>
-          <CardContent className="py-12 text-center text-muted-foreground">
-            <Building2 className="w-12 h-12 mx-auto mb-3 opacity-30" />
-            <p>لا توجد عيادات</p>
+        <Card className="border-dashed border-2">
+          <CardContent className="py-16 text-center">
+            <div className="w-20 h-20 mx-auto mb-4 rounded-full bg-emerald-50 dark:bg-emerald-900/20 flex items-center justify-center">
+              <Building2 className="w-10 h-10 text-emerald-400" />
+            </div>
+            <h3 className="text-lg font-semibold mb-1">
+              {filter !== 'all' ? 'لا توجد عيادات مطابقة' : 'لا توجد عيادات بعد'}
+            </h3>
+            <p className="text-sm text-muted-foreground mb-4 max-w-sm mx-auto">
+              {filter !== 'all'
+                ? 'لا توجد عيادات تطابق الفلتر المحدد'
+                : 'ابدأ بإضافة أول عيادة إلى النظام'}
+            </p>
+            {filter === 'all' && (user?.role === 'SUPER_ADMIN' || user?.role === 'DOCTOR') && (
+              <Button
+                className="bg-emerald-600 hover:bg-emerald-700"
+                onClick={() => {
+                  setEditingClinic(null)
+                  setShowForm(true)
+                }}
+              >
+                <Plus className="w-4 h-4 ml-1" />
+                إضافة أول عيادة
+              </Button>
+            )}
           </CardContent>
         </Card>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredClinics.map((clinic: any, index: number) => (
-            <Card
-              key={clinic.id}
-              className={`hover:shadow-md transition-all duration-300 border-r-4 animate-fade-in-up ${clinic.isActive ? 'border-r-emerald-500' : 'border-r-gray-400'}`}
-              style={{ animationDelay: `${index * 80}ms` }}
-            >
-              <CardContent className="p-4">
-                <div className="flex items-start justify-between mb-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-emerald-100 flex items-center justify-center">
-                      <Building2 className="w-5 h-5 text-emerald-600" />
+          {filteredClinics.map((clinic: any, index: number) => {
+            const isSelected = currentClinicId === clinic.id
+            return (
+              <Card
+                key={clinic.id}
+                className={`hover:shadow-lg transition-all duration-300 overflow-hidden animate-fade-in-up group ${
+                  isSelected
+                    ? 'ring-2 ring-emerald-500 border-emerald-300 dark:border-emerald-700 shadow-lg'
+                    : 'hover:border-emerald-200 dark:hover:border-emerald-800'
+                }`}
+                style={{ animationDelay: `${index * 80}ms` }}
+              >
+                {/* Gradient Header Strip */}
+                <div className={`h-2 ${clinic.isActive ? 'bg-gradient-to-l from-emerald-400 via-teal-500 to-emerald-600' : 'bg-gradient-to-l from-gray-300 via-gray-400 to-gray-500'}`} />
+                <CardContent className="p-4">
+                  <div className="flex items-start justify-between mb-3">
+                    <div className="flex items-center gap-3">
+                      <div className={`w-10 h-10 rounded-lg flex items-center justify-center transition-colors ${
+                        clinic.isActive
+                          ? 'bg-emerald-100 dark:bg-emerald-900/30'
+                          : 'bg-gray-100 dark:bg-gray-800'
+                      }`}>
+                        <Building2 className={`w-5 h-5 ${clinic.isActive ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-500 dark:text-gray-400'}`} />
+                      </div>
+                      <div>
+                        <h3 className="font-semibold">{clinic.name}</h3>
+                        {clinic.nameEn && (
+                          <p className="text-xs text-muted-foreground" dir="ltr">{clinic.nameEn}</p>
+                        )}
+                      </div>
                     </div>
-                    <div>
-                      <h3 className="font-semibold">{clinic.name}</h3>
-                      {clinic.nameEn && (
-                        <p className="text-xs text-muted-foreground" dir="ltr">{clinic.nameEn}</p>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Badge className="bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 gap-1">
-                      <Users className="w-3 h-3" />
-                      {clinic._count?.patients ?? clinic.patients?.length ?? 0}
-                    </Badge>
-                    <Badge variant={clinic.isActive ? 'default' : 'secondary'} className={clinic.isActive ? 'bg-emerald-100 text-emerald-700' : ''}>
-                      {clinic.isActive ? 'نشطة' : 'مؤرشفة'}
-                    </Badge>
-                  </div>
-                </div>
-
-                <div className="space-y-2 text-sm text-muted-foreground">
-                  {clinic.address && (
                     <div className="flex items-center gap-2">
-                      <MapPin className="w-3.5 h-3.5" />
-                      <span>{clinic.address}</span>
+                      <Badge className="bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 gap-1">
+                        <Users className="w-3 h-3" />
+                        {clinic._count?.patients ?? clinic.patients?.length ?? 0}
+                      </Badge>
+                      <Badge
+                        variant={clinic.isActive ? 'default' : 'secondary'}
+                        className={clinic.isActive ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400' : ''}
+                      >
+                        {clinic.isActive ? 'نشطة' : 'مؤرشفة'}
+                      </Badge>
                     </div>
-                  )}
-                  {clinic.phone && (
-                    <div className="flex items-center gap-2" dir="ltr">
-                      <Phone className="w-3.5 h-3.5" />
-                      <span className="text-right" dir="rtl">{clinic.phone}</span>
-                    </div>
-                  )}
-                  {clinic.email && (
-                    <div className="flex items-center gap-2" dir="ltr">
-                      <Mail className="w-3.5 h-3.5" />
-                      <span className="text-right" dir="rtl">{clinic.email}</span>
-                    </div>
-                  )}
-                </div>
+                  </div>
 
-                <div className="flex items-center gap-2 mt-4 pt-3 border-t">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-xs gap-1"
-                    onClick={() => toast({ title: `عرض تفاصيل ${clinic.name}` })}
-                  >
-                    <Eye className="w-3.5 h-3.5" />
-                    عرض
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-xs"
-                    onClick={() => {
-                      setEditingClinic(clinic)
-                      setShowForm(true)
-                    }}
-                  >
-                    <Edit className="w-3.5 h-3.5 ml-1" />
-                    تعديل
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-xs"
-                    onClick={() =>
-                      toggleStatusMutation.mutate({
-                        id: clinic.id,
-                        isActive: !clinic.isActive,
-                      })
-                    }
-                  >
-                    {clinic.isActive ? (
-                      <>
-                        <Archive className="w-3.5 h-3.5 ml-1" />
-                        أرشفة
-                      </>
-                    ) : (
-                      <>
-                        <ArchiveRestore className="w-3.5 h-3.5 ml-1" />
-                        تفعيل
-                      </>
+                  <div className="space-y-2 text-sm text-muted-foreground">
+                    {clinic.address && (
+                      <div className="flex items-center gap-2">
+                        <MapPin className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">{clinic.address}</span>
+                      </div>
                     )}
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+                    {clinic.phone && (
+                      <div className="flex items-center gap-2" dir="ltr">
+                        <Phone className="w-3.5 h-3.5 shrink-0" />
+                        <span className="text-right" dir="rtl">{clinic.phone}</span>
+                      </div>
+                    )}
+                    {clinic.email && (
+                      <div className="flex items-center gap-2" dir="ltr">
+                        <Mail className="w-3.5 h-3.5 shrink-0" />
+                        <span className="text-right truncate" dir="rtl">{clinic.email}</span>
+                      </div>
+                    )}
+                    {clinic.workingHours && (
+                      <div className="flex items-center gap-2">
+                        <Clock className="w-3.5 h-3.5 shrink-0 text-emerald-500" />
+                        <span>{formatWorkingHours(clinic.workingHours)}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2 mt-4 pt-3 border-t">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className={`text-xs gap-1 ${isSelected ? 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400' : ''}`}
+                      onClick={() => {
+                        setCurrentClinic(clinic.id)
+                        toast({ title: `تم تحديد ${clinic.name} كعيادة حالية` })
+                      }}
+                    >
+                      <Stethoscope className="w-3.5 h-3.5" />
+                      {isSelected ? 'العيادة الحالية' : 'تحديد'}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-xs gap-1"
+                      onClick={() => toast({ title: `عرض تفاصيل ${clinic.name}` })}
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      عرض
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-xs"
+                      onClick={() => {
+                        setEditingClinic(clinic)
+                        setShowForm(true)
+                      }}
+                    >
+                      <Edit className="w-3.5 h-3.5 ml-1" />
+                      تعديل
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-xs"
+                      onClick={() =>
+                        toggleStatusMutation.mutate({
+                          id: clinic.id,
+                          isActive: !clinic.isActive,
+                        })
+                      }
+                    >
+                      {clinic.isActive ? (
+                        <>
+                          <Archive className="w-3.5 h-3.5 ml-1" />
+                          أرشفة
+                        </>
+                      ) : (
+                        <>
+                          <ArchiveRestore className="w-3.5 h-3.5 ml-1" />
+                          تفعيل
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )
+          })}
         </div>
       )}
 
@@ -317,8 +472,9 @@ function ClinicFormDialog({
     workingHours: '',
   })
 
-  // Reset form when clinic changes
-  useState(() => {
+  // Reset form when clinic changes using prevClinic pattern
+  const prevClinic = useState(clinic)[0]
+  if (clinic !== prevClinic) {
     if (clinic) {
       setForm({
         name: clinic.name || '',
@@ -331,7 +487,7 @@ function ClinicFormDialog({
     } else {
       setForm({ name: '', nameEn: '', address: '', phone: '', email: '', workingHours: '' })
     }
-  })
+  }
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()

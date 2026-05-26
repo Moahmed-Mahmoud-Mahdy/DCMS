@@ -37,30 +37,92 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Textarea } from '@/components/ui/textarea'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import {
   Plus,
   CalendarDays,
   Filter,
-  ChevronDown,
   LayoutList,
   CalendarIcon,
   CalendarCheck2,
   ChevronLeft,
   ChevronRight,
   Building2,
+  Clock,
+  CheckCircle,
+  XCircle,
+  MoreHorizontal,
+  Edit3,
+  Check,
+  UserCheck,
+  Stethoscope,
+  Ban,
+  UserX,
+  ArrowUpRight,
 } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, addMonths, subMonths, isToday } from 'date-fns'
 import { ar } from 'date-fns/locale'
 
-const statusLabels: Record<string, { label: string; className: string }> = {
-  PENDING: { label: 'بانتظار التأكيد', className: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400' },
-  CONFIRMED: { label: 'مؤكد', className: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
-  ARRIVED: { label: 'حضر', className: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-400' },
-  IN_TREATMENT: { label: 'تحت العلاج', className: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400' },
-  COMPLETED: { label: 'مكتمل', className: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
-  CANCELLED: { label: 'ملغي', className: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
-  NO_SHOW: { label: 'لم يحضر', className: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400' },
+const statusLabels: Record<string, { label: string; className: string; dotColor: string; rowBg: string }> = {
+  PENDING: {
+    label: 'بانتظار التأكيد',
+    className: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400',
+    dotColor: 'bg-yellow-500',
+    rowBg: 'bg-yellow-50/40 dark:bg-yellow-900/10',
+  },
+  CONFIRMED: {
+    label: 'مؤكد',
+    className: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
+    dotColor: 'bg-blue-500',
+    rowBg: 'bg-blue-50/40 dark:bg-blue-900/10',
+  },
+  ARRIVED: {
+    label: 'حضر',
+    className: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-400',
+    dotColor: 'bg-cyan-500',
+    rowBg: 'bg-cyan-50/40 dark:bg-cyan-900/10',
+  },
+  IN_TREATMENT: {
+    label: 'تحت العلاج',
+    className: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400',
+    dotColor: 'bg-purple-500',
+    rowBg: 'bg-purple-50/40 dark:bg-purple-900/10',
+  },
+  COMPLETED: {
+    label: 'مكتمل',
+    className: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
+    dotColor: 'bg-green-500',
+    rowBg: 'bg-green-50/40 dark:bg-green-900/10',
+  },
+  CANCELLED: {
+    label: 'ملغي',
+    className: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400',
+    dotColor: 'bg-red-500',
+    rowBg: 'bg-red-50/40 dark:bg-red-900/10',
+  },
+  NO_SHOW: {
+    label: 'لم يحضر',
+    className: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400',
+    dotColor: 'bg-gray-500',
+    rowBg: 'bg-gray-50/40 dark:bg-gray-800/10',
+  },
 }
+
+const statusActions: { status: string; label: string; icon: React.ElementType; className: string }[] = [
+  { status: 'CONFIRMED', label: 'تأكيد', icon: Check, className: 'text-blue-600 focus:text-blue-700' },
+  { status: 'ARRIVED', label: 'حضر', icon: UserCheck, className: 'text-cyan-600 focus:text-cyan-700' },
+  { status: 'IN_TREATMENT', label: 'تحت العلاج', icon: Stethoscope, className: 'text-purple-600 focus:text-purple-700' },
+  { status: 'COMPLETED', label: 'مكتمل', icon: CheckCircle, className: 'text-green-600 focus:text-green-700' },
+  { status: 'CANCELLED', label: 'إلغاء', icon: Ban, className: 'text-red-600 focus:text-red-700' },
+  { status: 'NO_SHOW', label: 'لم يحضر', icon: UserX, className: 'text-gray-600 focus:text-gray-700' },
+]
 
 export function AppointmentsPage() {
   const { token, currentClinicId } = useAuthStore()
@@ -109,6 +171,24 @@ export function AppointmentsPage() {
     enabled: !!currentClinicId,
   })
 
+  // Fetch today's data for statistics
+  const { data: todayData } = useQuery({
+    queryKey: ['appointments-today', currentClinicId],
+    queryFn: async () => {
+      const today = new Date().toISOString().split('T')[0]
+      const params = new URLSearchParams({
+        clinicId: currentClinicId || '',
+        date: today,
+      })
+      const res = await fetch(`/api/appointments?${params}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) return []
+      return res.json() as Promise<any[]>
+    },
+    enabled: !!currentClinicId,
+  })
+
   const createMutation = useMutation({
     mutationFn: async (aptData: any) => {
       const res = await fetch('/api/appointments', {
@@ -128,6 +208,7 @@ export function AppointmentsPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['appointments'] })
       queryClient.invalidateQueries({ queryKey: ['appointments-month'] })
+      queryClient.invalidateQueries({ queryKey: ['appointments-today'] })
       setShowForm(false)
       setEditingAppointment(null)
       toast({ title: 'تم حجز الموعد بنجاح' })
@@ -156,6 +237,7 @@ export function AppointmentsPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['appointments'] })
       queryClient.invalidateQueries({ queryKey: ['appointments-month'] })
+      queryClient.invalidateQueries({ queryKey: ['appointments-today'] })
       setShowForm(false)
       setEditingAppointment(null)
       toast({ title: 'تم تحديث الموعد بنجاح' })
@@ -166,6 +248,28 @@ export function AppointmentsPage() {
   })
 
   const appointments = data || []
+  const todayAppointments = todayData || []
+
+  // Compute statistics
+  const stats = useMemo(() => {
+    const today = todayAppointments
+    return {
+      total: today.length,
+      pending: today.filter((a: any) => a.status === 'PENDING').length,
+      completed: today.filter((a: any) => a.status === 'COMPLETED').length,
+      cancelledNoShow: today.filter((a: any) => a.status === 'CANCELLED' || a.status === 'NO_SHOW').length,
+    }
+  }, [todayAppointments])
+
+  // Compute filter period stats
+  const filterStats = useMemo(() => {
+    const total = appointments.length
+    const breakdown: Record<string, number> = {}
+    appointments.forEach((a: any) => {
+      breakdown[a.status] = (breakdown[a.status] || 0) + 1
+    })
+    return { total, breakdown }
+  }, [appointments])
 
   return (
     <div className="space-y-6">
@@ -195,6 +299,34 @@ export function AppointmentsPage() {
             حجز موعد
           </Button>
         </div>
+      </div>
+
+      {/* Statistics Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard
+          title="مواعيد اليوم"
+          value={stats.total}
+          icon={CalendarDays}
+          gradient="from-emerald-500 to-emerald-600"
+        />
+        <StatCard
+          title="بانتظار التأكيد"
+          value={stats.pending}
+          icon={Clock}
+          gradient="from-yellow-500 to-yellow-600"
+        />
+        <StatCard
+          title="مكتمل اليوم"
+          value={stats.completed}
+          icon={CheckCircle}
+          gradient="from-green-500 to-green-600"
+        />
+        <StatCard
+          title="ملغي / لم يحضر"
+          value={stats.cancelledNoShow}
+          icon={XCircle}
+          gradient="from-red-400 to-red-500"
+        />
       </div>
 
       {/* Filters */}
@@ -248,6 +380,27 @@ export function AppointmentsPage() {
         </Button>
       </div>
 
+      {/* Quick Filter Stats */}
+      {appointments.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 px-1">
+          <span className="text-sm text-muted-foreground">
+            إجمالي المواعيد: <span className="font-bold text-foreground">{filterStats.total}</span>
+          </span>
+          <div className="h-4 w-px bg-border" />
+          {Object.entries(filterStats.breakdown).map(([status, count]) => {
+            const info = statusLabels[status]
+            if (!info) return null
+            return (
+              <div key={status} className="flex items-center gap-1.5">
+                <span className={`w-2.5 h-2.5 rounded-full ${info.dotColor}`} />
+                <span className="text-xs text-muted-foreground">{info.label}</span>
+                <span className="text-xs font-bold">{count}</span>
+              </div>
+            )
+          })}
+        </div>
+      )}
+
       {!currentClinicId ? (
         <Card>
           <CardContent className="py-12 text-center text-muted-foreground">
@@ -272,6 +425,9 @@ export function AppointmentsPage() {
             setDateFilter(date)
             setView('table')
           }}
+          onQuickStatus={(id, status) => {
+            updateMutation.mutate({ id, data: { status } })
+          }}
         />
       ) : appointments.length === 0 ? (
         <Card>
@@ -288,6 +444,7 @@ export function AppointmentsPage() {
                 <TableRow>
                   <TableHead>المريض</TableHead>
                   <TableHead>الخدمة</TableHead>
+                  <TableHead className="hidden md:table-cell">الطبيب</TableHead>
                   <TableHead>التاريخ</TableHead>
                   <TableHead>الوقت</TableHead>
                   <TableHead>الحالة</TableHead>
@@ -298,33 +455,87 @@ export function AppointmentsPage() {
                 {appointments.map((apt: any) => {
                   const status = statusLabels[apt.status] || statusLabels.PENDING
                   return (
-                    <TableRow key={apt.id}>
-                      <TableCell className="font-medium">
-                        {apt.patient?.name || apt.patientName || '-'}
-                      </TableCell>
-                      <TableCell>{apt.service?.name || apt.serviceName || '-'}</TableCell>
+                    <TableRow
+                      key={apt.id}
+                      className={`transition-colors hover:bg-muted/60 ${status.rowBg}`}
+                    >
                       <TableCell>
-                        {apt.date ? new Date(apt.date).toLocaleDateString('ar') : '-'}
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center text-emerald-700 dark:text-emerald-400 text-xs font-bold shrink-0">
+                            {(apt.patient?.name || apt.patientName || '?').charAt(0)}
+                          </div>
+                          <span className="font-medium truncate max-w-[140px]">
+                            {apt.patient?.name || apt.patientName || '-'}
+                          </span>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-col">
+                          <span className="text-sm">{apt.service?.name || apt.serviceName || '-'}</span>
+                          {apt.service?.duration && (
+                            <span className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
+                              <Clock className="w-3 h-3" />
+                              {apt.service.duration} دقيقة
+                            </span>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell className="hidden md:table-cell">
+                        <span className="text-sm text-muted-foreground">
+                          {apt.employee?.user?.name || apt.employee?.name || apt.employeeName || '-'}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <span className="text-sm">
+                          {apt.date ? new Date(apt.date).toLocaleDateString('ar') : '-'}
+                        </span>
                       </TableCell>
                       <TableCell dir="ltr" className="text-right">
-                        {apt.startTime} - {apt.endTime}
+                        <span className="text-sm tabular-nums">
+                          {apt.startTime} - {apt.endTime}
+                        </span>
                       </TableCell>
                       <TableCell>
-                        <span className={`inline-block text-xs px-2 py-0.5 rounded-full ${status.className}`}>
+                        <span className={`inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full ${status.className}`}>
+                          <span className={`w-1.5 h-1.5 rounded-full ${status.dotColor}`} />
                           {status.label}
                         </span>
                       </TableCell>
                       <TableCell>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            setEditingAppointment(apt)
-                            setShowForm(true)
-                          }}
-                        >
-                          تعديل
-                        </Button>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                              <MoreHorizontal className="w-4 h-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="start" className="w-48">
+                            <DropdownMenuLabel className="text-xs text-muted-foreground">تغيير الحالة</DropdownMenuLabel>
+                            {statusActions.map((action) => (
+                              <DropdownMenuItem
+                                key={action.status}
+                                className={`gap-2 ${action.className} ${apt.status === action.status ? 'opacity-50 pointer-events-none' : ''}`}
+                                onClick={() => {
+                                  updateMutation.mutate({ id: apt.id, data: { status: action.status } })
+                                }}
+                                disabled={apt.status === action.status}
+                              >
+                                <action.icon className="w-4 h-4" />
+                                {action.label}
+                              </DropdownMenuItem>
+                            ))}
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              className="gap-2"
+                              onClick={() => {
+                                setEditingAppointment(apt)
+                                setShowForm(true)
+                              }}
+                            >
+                              <Edit3 className="w-4 h-4" />
+                              تعديل
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </TableCell>
                     </TableRow>
                   )
@@ -356,19 +567,52 @@ export function AppointmentsPage() {
   )
 }
 
+function StatCard({
+  title,
+  value,
+  icon: Icon,
+  gradient,
+}: {
+  title: string
+  value: number
+  icon: React.ElementType
+  gradient: string
+}) {
+  return (
+    <Card className="overflow-hidden border-0 hover:shadow-lg transition-all duration-300 hover:-translate-y-0.5">
+      <CardContent className="p-0">
+        <div className={`bg-gradient-to-br ${gradient} p-4 text-white`}>
+          <div className="flex items-center justify-between mb-3">
+            <div className="w-10 h-10 rounded-lg flex items-center justify-center bg-white/20">
+              <Icon className="w-5 h-5 text-white" />
+            </div>
+            <ArrowUpRight className="w-4 h-4 text-white/40" />
+          </div>
+          <p className="text-2xl font-bold">{value}</p>
+          <p className="text-sm text-white/80 mt-1">{title}</p>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
 function CalendarView({
   appointments,
   calendarMonth,
   onMonthChange,
   onEdit,
   onSelectDate,
+  onQuickStatus,
 }: {
   appointments: any[]
   calendarMonth: Date
   onMonthChange: (date: Date) => void
   onEdit: (apt: any) => void
   onSelectDate: (date: Date) => void
+  onQuickStatus: (id: string, status: string) => void
 }) {
+  const [selectedDay, setSelectedDay] = useState<Date | null>(null)
+
   const monthStart = startOfMonth(calendarMonth)
   const monthEnd = endOfMonth(calendarMonth)
   const days = eachDayOfInterval({ start: monthStart, end: monthEnd })
@@ -383,6 +627,13 @@ function CalendarView({
     })
     return map
   }, [appointments])
+
+  // Get selected day appointments
+  const selectedDayAppointments = useMemo(() => {
+    if (!selectedDay) return []
+    const dateKey = format(selectedDay, 'yyyy-MM-dd')
+    return appointmentsByDate.get(dateKey) || []
+  }, [selectedDay, appointmentsByDate])
 
   // Get day of week offsets for proper alignment
   const startDay = monthStart.getDay() // 0 = Sunday
@@ -408,7 +659,7 @@ function CalendarView({
 
       <CardContent className="p-4">
         {/* Week day headers */}
-        <div className="grid grid-cols-7 gap-1 mb-2">
+        <div className="grid grid-cols-7 gap-1.5 mb-2">
           {weekDays.map((day) => (
             <div key={day} className="text-center text-xs font-medium text-muted-foreground py-2">
               {day}
@@ -417,10 +668,10 @@ function CalendarView({
         </div>
 
         {/* Calendar grid */}
-        <div className="grid grid-cols-7 gap-1">
+        <div className="grid grid-cols-7 gap-1.5">
           {/* Empty cells for offset */}
           {Array.from({ length: rtlOffset }).map((_, i) => (
-            <div key={`empty-${i}`} className="aspect-square" />
+            <div key={`empty-${i}`} className="aspect-[1.2] rounded-lg" />
           ))}
 
           {/* Day cells */}
@@ -428,38 +679,25 @@ function CalendarView({
             const dateKey = format(day, 'yyyy-MM-dd')
             const dayAppointments = appointmentsByDate.get(dateKey) || []
             const today = isToday(day)
+            const isSelected = selectedDay && isSameDay(day, selectedDay)
 
             return (
               <button
                 key={dateKey}
-                onClick={() => onSelectDate(day)}
-                className={`aspect-square rounded-lg p-1 text-right transition-all duration-200 hover:bg-accent relative ${
-                  today ? 'bg-emerald-50 dark:bg-emerald-900/20 ring-1 ring-emerald-500' : ''
+                onClick={() => setSelectedDay(day)}
+                className={`aspect-[1.2] rounded-lg p-1.5 text-right transition-all duration-200 hover:bg-accent relative ${
+                  today ? 'bg-emerald-50 dark:bg-emerald-900/20 ring-2 ring-emerald-500' :
+                  isSelected ? 'bg-accent ring-1 ring-emerald-400' : ''
                 }`}
               >
-                <span className={`text-xs font-medium ${today ? 'text-emerald-600 dark:text-emerald-400' : ''}`}>
+                <span className={`text-xs font-medium block mb-0.5 ${today ? 'text-emerald-600 dark:text-emerald-400' : ''}`}>
                   {format(day, 'd')}
                 </span>
                 {dayAppointments.length > 0 && (
-                  <div className="absolute bottom-1 left-1/2 -translate-x-1/2 flex gap-0.5">
-                    {dayAppointments.slice(0, 3).map((apt, idx) => {
-                      const status = statusLabels[apt.status] || statusLabels.PENDING
-                      return (
-                        <span
-                          key={idx}
-                          className={`w-1.5 h-1.5 rounded-full ${
-                            apt.status === 'COMPLETED' ? 'bg-green-500' :
-                            apt.status === 'CANCELLED' ? 'bg-red-500' :
-                            apt.status === 'IN_TREATMENT' ? 'bg-purple-500' :
-                            apt.status === 'CONFIRMED' ? 'bg-blue-500' :
-                            'bg-yellow-500'
-                          }`}
-                        />
-                      )
-                    })}
-                    {dayAppointments.length > 3 && (
-                      <span className="text-[8px] text-muted-foreground">+{dayAppointments.length - 3}</span>
-                    )}
+                  <div className="absolute bottom-1.5 left-1/2 -translate-x-1/2 flex flex-col items-center gap-0.5">
+                    <span className="inline-flex items-center justify-center w-5 h-5 text-[10px] font-bold rounded-full bg-emerald-500 text-white">
+                      {dayAppointments.length}
+                    </span>
                   </div>
                 )}
               </button>
@@ -477,28 +715,64 @@ function CalendarView({
           <div className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-500" /><span className="text-xs">ملغي</span></div>
         </div>
 
-        {/* Appointments for selected date below calendar */}
-        {appointments.length > 0 && (
-          <div className="mt-4 space-y-2">
-            <p className="text-sm font-medium text-muted-foreground">مواعيد الشهر ({appointments.length})</p>
-            <div className="max-h-48 overflow-y-auto space-y-1 custom-scrollbar">
-              {appointments.slice(0, 10).map((apt) => {
-                const status = statusLabels[apt.status] || statusLabels.PENDING
-                return (
-                  <button
-                    key={apt.id}
-                    onClick={() => onEdit(apt)}
-                    className={`w-full text-right text-xs px-3 py-2 rounded-md ${status.className} cursor-pointer hover:opacity-80 transition-opacity`}
-                  >
-                    <span className="font-medium">{apt.patient?.name || apt.patientName}</span>
-                    {' - '}
-                    <span dir="ltr" className="inline-block">{apt.startTime}</span>
-                    {' - '}
-                    <span>{apt.service?.name || apt.serviceName}</span>
-                  </button>
-                )
-              })}
+        {/* Selected Day Mini-List */}
+        {selectedDay && (
+          <div className="mt-4 pt-4 border-t">
+            <div className="flex items-center justify-between mb-3">
+              <p className="text-sm font-semibold">
+                مواعيد يوم {format(selectedDay, 'd MMMM', { locale: ar })}
+              </p>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-xs h-7"
+                onClick={() => onSelectDate(selectedDay)}
+              >
+                عرض في الجدول
+              </Button>
             </div>
+            {selectedDayAppointments.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-4">لا توجد مواعيد في هذا اليوم</p>
+            ) : (
+              <div className="max-h-64 overflow-y-auto space-y-2 custom-scrollbar">
+                {selectedDayAppointments.map((apt) => {
+                  const status = statusLabels[apt.status] || statusLabels.PENDING
+                  return (
+                    <div
+                      key={apt.id}
+                      className={`flex items-center justify-between p-3 rounded-lg border transition-colors hover:bg-accent ${status.rowBg}`}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-7 h-7 rounded-full bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center text-emerald-700 dark:text-emerald-400 text-[10px] font-bold shrink-0">
+                          {(apt.patient?.name || apt.patientName || '?').charAt(0)}
+                        </div>
+                        <div>
+                          <p className="text-sm font-medium">{apt.patient?.name || apt.patientName}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {apt.service?.name || apt.serviceName}
+                            <span dir="ltr" className="inline-block mr-1">{apt.startTime} - {apt.endTime}</span>
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className={`inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full ${status.className}`}>
+                          <span className={`w-1.5 h-1.5 rounded-full ${status.dotColor}`} />
+                          {status.label}
+                        </span>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 w-6 p-0"
+                          onClick={() => onEdit(apt)}
+                        >
+                          <Edit3 className="w-3 h-3" />
+                        </Button>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
           </div>
         )}
       </CardContent>

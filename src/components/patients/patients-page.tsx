@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@/stores/auth-store'
 import { useNavigationStore } from '@/stores/navigation-store'
@@ -38,14 +38,83 @@ import {
   Plus,
   Search,
   Users,
+  UserPlus,
   Phone,
   Edit,
   Archive,
   ArchiveRestore,
   Eye,
   Building2,
+  CheckCircle,
+  LayoutGrid,
+  List,
+  ChevronRight,
+  ChevronLeft,
+  Mail,
+  Calendar,
+  UserCircle,
 } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
+
+// Avatar color palette
+const AVATAR_COLORS = [
+  'bg-emerald-500',
+  'bg-teal-500',
+  'bg-green-500',
+  'bg-cyan-500',
+  'bg-amber-500',
+  'bg-rose-500',
+  'bg-violet-500',
+  'bg-sky-500',
+  'bg-indigo-500',
+  'bg-fuchsia-500',
+]
+
+function getAvatarColor(name: string) {
+  let hash = 0
+  for (let i = 0; i < name.length; i++) {
+    hash = name.charCodeAt(i) + ((hash << 5) - hash)
+  }
+  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length]
+}
+
+function PatientAvatar({ name, gender }: { name: string; gender?: string | null }) {
+  const color = getAvatarColor(name)
+  const letter = name.charAt(0)
+  return (
+    <div className={`w-9 h-9 rounded-full ${color} flex items-center justify-center text-white font-bold text-sm shrink-0`}>
+      {letter}
+    </div>
+  )
+}
+
+function StatCard({
+  title,
+  value,
+  icon: Icon,
+  gradient,
+}: {
+  title: string
+  value: number
+  icon: React.ElementType
+  gradient: string
+}) {
+  return (
+    <Card className="overflow-hidden border-0 shadow-sm hover:shadow-lg transition-all duration-300 hover:-translate-y-0.5 hover:scale-[1.02]">
+      <CardContent className="p-0">
+        <div className={`bg-gradient-to-br ${gradient} p-4 text-white`}>
+          <div className="flex items-center justify-between mb-3">
+            <div className="w-10 h-10 rounded-lg flex items-center justify-center bg-white/20">
+              <Icon className="w-5 h-5 text-white" />
+            </div>
+          </div>
+          <p className="text-2xl font-bold">{value}</p>
+          <p className="text-sm text-white/80 mt-1">{title}</p>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
 
 export function PatientsPage() {
   const { token, currentClinicId } = useAuthStore()
@@ -56,7 +125,23 @@ export function PatientsPage() {
   const [search, setSearch] = useState('')
   const [showArchived, setShowArchived] = useState(false)
   const [page, setPage] = useState(1)
+  const [viewMode, setViewMode] = useState<'table' | 'card'>('table')
+  const limit = 20
 
+  // Stats query
+  const { data: stats } = useQuery({
+    queryKey: ['patient-stats', currentClinicId],
+    queryFn: async () => {
+      const res = await fetch(`/api/patients/stats?clinicId=${currentClinicId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) throw new Error('Failed to load stats')
+      return res.json() as Promise<{ total: number; newThisMonth: number; active: number; archived: number }>
+    },
+    enabled: !!currentClinicId,
+  })
+
+  // Patients list query
   const { data, isLoading } = useQuery({
     queryKey: ['patients', currentClinicId, search, showArchived, page],
     queryFn: async () => {
@@ -65,7 +150,7 @@ export function PatientsPage() {
         search,
         archived: showArchived.toString(),
         page: page.toString(),
-        limit: '20',
+        limit: limit.toString(),
       })
       const res = await fetch(`/api/patients?${params}`, {
         headers: { Authorization: `Bearer ${token}` },
@@ -94,6 +179,7 @@ export function PatientsPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['patients'] })
+      queryClient.invalidateQueries({ queryKey: ['patient-stats'] })
       setShowForm(false)
       setEditingPatient(null)
       toast({ title: 'تم إضافة المريض بنجاح' })
@@ -121,6 +207,7 @@ export function PatientsPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['patients'] })
+      queryClient.invalidateQueries({ queryKey: ['patient-stats'] })
       setShowForm(false)
       setEditingPatient(null)
       toast({ title: 'تم تحديث المريض بنجاح' })
@@ -145,18 +232,50 @@ export function PatientsPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['patients'] })
+      queryClient.invalidateQueries({ queryKey: ['patient-stats'] })
       toast({ title: 'تم تحديث الحالة' })
     },
   })
 
   const patients = data?.patients || []
+  const totalPages = data ? Math.ceil(data.total / limit) : 0
+
+  // Pagination range
+  const paginationRange = useMemo(() => {
+    if (totalPages <= 1) return []
+    const range: number[] = []
+    let start = Math.max(1, page - 2)
+    const end = Math.min(totalPages, start + 4)
+    start = Math.max(1, end - 4)
+    for (let i = start; i <= end; i++) {
+      range.push(i)
+    }
+    return range
+  }, [page, totalPages])
+
+  // No clinic selected
+  if (!currentClinicId) {
+    return (
+      <div className="space-y-6">
+        <h2 className="text-2xl font-bold">المرضى</h2>
+        <Card>
+          <CardContent className="py-16 text-center text-muted-foreground">
+            <Building2 className="w-16 h-16 mx-auto mb-4 opacity-20" />
+            <p className="text-lg font-medium">الرجاء اختيار عيادة من القائمة أعلاه</p>
+            <p className="text-sm mt-1 text-muted-foreground/70">يجب تحديد عيادة لعرض بيانات المرضى</p>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-6">
+      {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <h2 className="text-2xl font-bold">المرضى</h2>
-        <div className="flex items-center gap-3">
-          <Select value={showArchived ? 'archived' : 'active'} onValueChange={(v) => setShowArchived(v === 'archived')}>
+        <div className="flex items-center gap-3 flex-wrap">
+          <Select value={showArchived ? 'archived' : 'active'} onValueChange={(v) => { setShowArchived(v === 'archived'); setPage(1) }}>
             <SelectTrigger className="w-36">
               <SelectValue />
             </SelectTrigger>
@@ -178,77 +297,269 @@ export function PatientsPage() {
         </div>
       </div>
 
-      {/* Search */}
-      {!currentClinicId ? (
-        <Card>
-          <CardContent className="py-12 text-center text-muted-foreground">
-            <Building2 className="w-12 h-12 mx-auto mb-3 opacity-30" />
-            <p className="text-lg font-medium">الرجاء اختيار عيادة من القائمة أعلاه</p>
-            <p className="text-sm mt-1">يجب تحديد عيادة لعرض بيانات المرضى</p>
-          </CardContent>
-        </Card>
-      ) : (
-      <>
-      <div className="relative">
-        <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-        <Input
-          placeholder="بحث بالاسم أو رقم الهاتف..."
-          value={search}
-          onChange={(e) => { setSearch(e.target.value); setPage(1) }}
-          className="pr-9 max-w-md"
+      {/* Statistics Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard
+          title="إجمالي المرضى"
+          value={stats?.total ?? 0}
+          icon={Users}
+          gradient="from-emerald-500 to-emerald-600"
+        />
+        <StatCard
+          title="جدد هذا الشهر"
+          value={stats?.newThisMonth ?? 0}
+          icon={UserPlus}
+          gradient="from-teal-500 to-teal-600"
+        />
+        <StatCard
+          title="المرضى النشطين"
+          value={stats?.active ?? 0}
+          icon={CheckCircle}
+          gradient="from-green-500 to-green-600"
+        />
+        <StatCard
+          title="المؤرشفة"
+          value={stats?.archived ?? 0}
+          icon={Archive}
+          gradient="from-gray-400 to-gray-500"
         />
       </div>
 
+      {/* Search + View Toggle */}
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+        <div className="relative flex-1 max-w-md">
+          <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <Input
+            placeholder="بحث بالاسم أو رقم الهاتف..."
+            value={search}
+            onChange={(e) => { setSearch(e.target.value); setPage(1) }}
+            className="pr-9"
+          />
+        </div>
+        <div className="flex items-center border rounded-lg overflow-hidden">
+          <Button
+            variant={viewMode === 'table' ? 'default' : 'ghost'}
+            size="sm"
+            className={`rounded-none ${viewMode === 'table' ? 'bg-emerald-600 hover:bg-emerald-700' : ''}`}
+            onClick={() => setViewMode('table')}
+          >
+            <List className="w-4 h-4 ml-1" />
+            جدول
+          </Button>
+          <Button
+            variant={viewMode === 'card' ? 'default' : 'ghost'}
+            size="sm"
+            className={`rounded-none ${viewMode === 'card' ? 'bg-emerald-600 hover:bg-emerald-700' : ''}`}
+            onClick={() => setViewMode('card')}
+          >
+            <LayoutGrid className="w-4 h-4 ml-1" />
+            بطاقات
+          </Button>
+        </div>
+      </div>
+
+      {/* Content */}
       {isLoading ? (
         <div className="space-y-3">
-          {[1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-14 rounded-lg" />
+          {[1, 2, 3, 4].map((i) => (
+            <Skeleton key={i} className="h-16 rounded-lg" />
           ))}
         </div>
       ) : patients.length === 0 ? (
-        <Card>
-          <CardContent className="py-12 text-center text-muted-foreground">
-            <Users className="w-12 h-12 mx-auto mb-3 opacity-30" />
-            <p>لا يوجد مرضى</p>
+        /* Empty State */
+        <Card className="border-dashed border-2">
+          <CardContent className="py-16 text-center">
+            <div className="w-20 h-20 mx-auto mb-4 rounded-full bg-emerald-50 dark:bg-emerald-900/20 flex items-center justify-center">
+              <UserCircle className="w-10 h-10 text-emerald-400" />
+            </div>
+            <h3 className="text-lg font-semibold mb-1">
+              {search ? 'لا توجد نتائج' : 'لا يوجد مرضى بعد'}
+            </h3>
+            <p className="text-sm text-muted-foreground mb-4 max-w-sm mx-auto">
+              {search
+                ? `لم يتم العثور على مرضى مطابقين لـ "${search}"`
+                : 'ابدأ بإضافة أول مريض إلى العيادة'}
+            </p>
+            {!search && (
+              <Button
+                className="bg-emerald-600 hover:bg-emerald-700"
+                onClick={() => {
+                  setEditingPatient(null)
+                  setShowForm(true)
+                }}
+              >
+                <Plus className="w-4 h-4 ml-1" />
+                إضافة أول مريض
+              </Button>
+            )}
           </CardContent>
         </Card>
+      ) : viewMode === 'card' ? (
+        /* Card View */
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {patients.map((patient: any) => (
+            <Card
+              key={patient.id}
+              className="hover:shadow-md transition-all duration-200 hover:border-emerald-200 dark:hover:border-emerald-800 group cursor-pointer"
+              onClick={() => navigate('patient-detail', { id: patient.id })}
+            >
+              <CardContent className="p-4">
+                <div className="flex items-start gap-3">
+                  <PatientAvatar name={patient.name} gender={patient.gender} />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <p className="font-semibold truncate">{patient.name}</p>
+                      {patient.gender && (
+                        <span className={`text-sm ${patient.gender === 'male' ? 'text-blue-500' : 'text-pink-500'}`}>
+                          {patient.gender === 'male' ? '♂' : '♀'}
+                        </span>
+                      )}
+                    </div>
+                    {patient.phone && (
+                      <div className="flex items-center gap-1.5 mt-1 text-sm text-muted-foreground">
+                        <Phone className="w-3.5 h-3.5" />
+                        <span dir="ltr" className="text-right">{patient.phone}</span>
+                      </div>
+                    )}
+                    {patient.email && (
+                      <div className="flex items-center gap-1.5 mt-0.5 text-sm text-muted-foreground truncate">
+                        <Mail className="w-3.5 h-3.5 shrink-0" />
+                        <span dir="ltr" className="truncate">{patient.email}</span>
+                      </div>
+                    )}
+                  </div>
+                  <Badge
+                    variant={patient.isArchived ? 'secondary' : 'default'}
+                    className={`shrink-0 ${patient.isArchived ? '' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'}`}
+                  >
+                    {patient.isArchived ? 'مؤرشفة' : 'نشط'}
+                  </Badge>
+                </div>
+                {/* Card Actions */}
+                <div className="flex items-center justify-between mt-3 pt-3 border-t border-border/50">
+                  {patient.updatedAt && (
+                    <span className="text-xs text-muted-foreground flex items-center gap-1">
+                      <Calendar className="w-3 h-3" />
+                      {new Date(patient.updatedAt).toLocaleDateString('ar')}
+                    </span>
+                  )}
+                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7"
+                      onClick={(e) => { e.stopPropagation(); navigate('patient-detail', { id: patient.id }) }}
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setEditingPatient(patient)
+                        setShowForm(true)
+                      }}
+                    >
+                      <Edit className="w-3.5 h-3.5" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        archiveMutation.mutate({ id: patient.id, isArchived: !patient.isArchived })
+                      }}
+                    >
+                      {patient.isArchived ? (
+                        <ArchiveRestore className="w-3.5 h-3.5" />
+                      ) : (
+                        <Archive className="w-3.5 h-3.5" />
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
       ) : (
-        <>
-          <div className="rounded-lg border bg-white overflow-hidden">
+        /* Table View */
+        <div className="rounded-xl border overflow-hidden shadow-sm">
+          {/* Desktop Table */}
+          <div className="hidden md:block">
             <Table>
               <TableHeader>
-                <TableRow>
+                <TableRow className="bg-muted/50 hover:bg-muted/50">
                   <TableHead>الاسم</TableHead>
                   <TableHead>الهاتف</TableHead>
-                  <TableHead className="hidden md:table-cell">البريد</TableHead>
-                  <TableHead className="hidden lg:table-cell">آخر زيارة</TableHead>
+                  <TableHead className="hidden lg:table-cell">البريد</TableHead>
+                  <TableHead className="hidden xl:table-cell">آخر زيارة</TableHead>
                   <TableHead>الحالة</TableHead>
                   <TableHead>إجراءات</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {patients.map((patient: any) => (
-                  <TableRow key={patient.id}>
-                    <TableCell className="font-medium">{patient.name}</TableCell>
-                    <TableCell dir="ltr" className="text-right">{patient.phone}</TableCell>
-                    <TableCell className="hidden md:table-cell">{patient.email || '-'}</TableCell>
+                {patients.map((patient: any, index: number) => (
+                  <TableRow
+                    key={patient.id}
+                    className={`hover:bg-emerald-50/50 dark:hover:bg-emerald-900/10 transition-colors cursor-pointer ${index % 2 === 1 ? 'bg-muted/30' : ''}`}
+                    onClick={() => navigate('patient-detail', { id: patient.id })}
+                  >
+                    <TableCell>
+                      <div className="flex items-center gap-2.5">
+                        <PatientAvatar name={patient.name} gender={patient.gender} />
+                        <div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-medium">{patient.name}</span>
+                            {patient.gender && (
+                              <span className={`text-sm ${patient.gender === 'male' ? 'text-blue-500' : 'text-pink-500'}`}>
+                                {patient.gender === 'male' ? '♂' : '♀'}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1.5">
+                        <Phone className="w-3.5 h-3.5 text-muted-foreground" />
+                        <span dir="ltr" className="text-right">{patient.phone}</span>
+                      </div>
+                    </TableCell>
                     <TableCell className="hidden lg:table-cell">
+                      {patient.email ? (
+                        <div className="flex items-center gap-1.5">
+                          <Mail className="w-3.5 h-3.5 text-muted-foreground" />
+                          <span dir="ltr" className="truncate max-w-[180px]">{patient.email}</span>
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground">-</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="hidden xl:table-cell">
                       {patient.updatedAt ? new Date(patient.updatedAt).toLocaleDateString('ar') : '-'}
                     </TableCell>
                     <TableCell>
-                      <Badge variant={patient.isArchived ? 'secondary' : 'default'} className={patient.isArchived ? '' : 'bg-emerald-100 text-emerald-700'}>
+                      <Badge
+                        variant={patient.isArchived ? 'secondary' : 'default'}
+                        className={patient.isArchived ? '' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'}
+                      >
                         {patient.isArchived ? 'مؤرشفة' : 'نشط'}
                       </Badge>
                     </TableCell>
                     <TableCell>
-                      <div className="flex items-center gap-1">
+                      <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-8 w-8"
+                          className="h-8 w-8 hover:bg-emerald-100 dark:hover:bg-emerald-900/30"
                           onClick={() => navigate('patient-detail', { id: patient.id })}
+                          title="عرض"
                         >
-                          <Eye className="w-4 h-4" />
+                          <Eye className="w-4 h-4 text-emerald-600" />
                         </Button>
                         <Button
                           variant="ghost"
@@ -258,6 +569,7 @@ export function PatientsPage() {
                             setEditingPatient(patient)
                             setShowForm(true)
                           }}
+                          title="تعديل"
                         >
                           <Edit className="w-4 h-4" />
                         </Button>
@@ -271,11 +583,12 @@ export function PatientsPage() {
                               isArchived: !patient.isArchived,
                             })
                           }
+                          title={patient.isArchived ? 'استعادة' : 'أرشفة'}
                         >
                           {patient.isArchived ? (
-                            <ArchiveRestore className="w-4 h-4" />
+                            <ArchiveRestore className="w-4 h-4 text-emerald-600" />
                           ) : (
-                            <Archive className="w-4 h-4" />
+                            <Archive className="w-4 h-4 text-muted-foreground" />
                           )}
                         </Button>
                       </div>
@@ -286,34 +599,92 @@ export function PatientsPage() {
             </Table>
           </div>
 
-          {/* Pagination */}
-          {data && data.total > 20 && (
-            <div className="flex items-center justify-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page === 1}
-                onClick={() => setPage(page - 1)}
+          {/* Mobile Card List (shown only on small screens in table mode) */}
+          <div className="md:hidden divide-y">
+            {patients.map((patient: any) => (
+              <div
+                key={patient.id}
+                className="p-4 hover:bg-emerald-50/50 dark:hover:bg-emerald-900/10 transition-colors cursor-pointer"
+                onClick={() => navigate('patient-detail', { id: patient.id })}
               >
-                السابق
-              </Button>
-              <span className="text-sm text-muted-foreground">
-                صفحة {page} من {Math.ceil(data.total / 20)}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page * 20 >= data.total}
-                onClick={() => setPage(page + 1)}
-              >
-                التالي
-              </Button>
-            </div>
-          )}
-        </>
+                <div className="flex items-center gap-3">
+                  <PatientAvatar name={patient.name} gender={patient.gender} />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-medium truncate">{patient.name}</span>
+                      {patient.gender && (
+                        <span className={`text-sm ${patient.gender === 'male' ? 'text-blue-500' : 'text-pink-500'}`}>
+                          {patient.gender === 'male' ? '♂' : '♀'}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5 mt-0.5 text-sm text-muted-foreground">
+                      <Phone className="w-3.5 h-3.5" />
+                      <span dir="ltr">{patient.phone}</span>
+                    </div>
+                  </div>
+                  <div className="flex flex-col items-end gap-1.5">
+                    <Badge
+                      variant={patient.isArchived ? 'secondary' : 'default'}
+                      className={`text-xs ${patient.isArchived ? '' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'}`}
+                    >
+                      {patient.isArchived ? 'مؤرشفة' : 'نشط'}
+                    </Badge>
+                    <div className="flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
+                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => navigate('patient-detail', { id: patient.id })}>
+                        <Eye className="w-3.5 h-3.5 text-emerald-600" />
+                      </Button>
+                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setEditingPatient(patient); setShowForm(true) }}>
+                        <Edit className="w-3.5 h-3.5" />
+                      </Button>
+                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => archiveMutation.mutate({ id: patient.id, isArchived: !patient.isArchived })}>
+                        {patient.isArchived ? <ArchiveRestore className="w-3.5 h-3.5 text-emerald-600" /> : <Archive className="w-3.5 h-3.5" />}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       )}
 
-      </>
+      {/* Pagination with page numbers */}
+      {data && data.total > limit && (
+        <div className="flex items-center justify-center gap-1.5">
+          <Button
+            variant="outline"
+            size="icon"
+            className="h-8 w-8"
+            disabled={page === 1}
+            onClick={() => setPage(page - 1)}
+          >
+            <ChevronRight className="w-4 h-4" />
+          </Button>
+          {paginationRange.map((p) => (
+            <Button
+              key={p}
+              variant={p === page ? 'default' : 'outline'}
+              size="icon"
+              className={`h-8 w-8 ${p === page ? 'bg-emerald-600 hover:bg-emerald-700' : ''}`}
+              onClick={() => setPage(p)}
+            >
+              {p}
+            </Button>
+          ))}
+          <Button
+            variant="outline"
+            size="icon"
+            className="h-8 w-8"
+            disabled={page >= totalPages}
+            onClick={() => setPage(page + 1)}
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </Button>
+          <span className="text-sm text-muted-foreground mr-2">
+            {data.total} مريض
+          </span>
+        </div>
       )}
 
       {/* Patient Form Dialog */}

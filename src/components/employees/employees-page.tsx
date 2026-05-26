@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@/stores/auth-store'
 import { Card, CardContent } from '@/components/ui/card'
@@ -24,14 +24,86 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { UserCog, Plus, Edit, ToggleLeft, ToggleRight, Building2 } from 'lucide-react'
+import {
+  UserCog,
+  Plus,
+  Edit,
+  ToggleLeft,
+  ToggleRight,
+  Building2,
+  Search,
+  Users,
+  CheckCircle,
+  DollarSign,
+  Stethoscope,
+  Calendar,
+  Phone,
+  Percent,
+} from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
+
+function StatCard({
+  title,
+  value,
+  icon: Icon,
+  gradient,
+}: {
+  title: string
+  value: number | string
+  icon: React.ElementType
+  gradient: string
+}) {
+  return (
+    <Card className="overflow-hidden border-0 shadow-sm hover:shadow-lg transition-all duration-300 hover:-translate-y-0.5 hover:scale-[1.02]">
+      <CardContent className="p-0">
+        <div className={`bg-gradient-to-br ${gradient} p-4 text-white`}>
+          <div className="flex items-center justify-between mb-3">
+            <div className="w-10 h-10 rounded-lg flex items-center justify-center bg-white/20">
+              <Icon className="w-5 h-5 text-white" />
+            </div>
+          </div>
+          <p className="text-2xl font-bold">{value}</p>
+          <p className="text-sm text-white/80 mt-1">{title}</p>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
+// Role badge colors
+const ROLE_COLORS: Record<string, { bg: string; text: string; darkBg: string; darkText: string }> = {
+  SUPER_ADMIN: { bg: 'bg-purple-100', text: 'text-purple-700', darkBg: 'dark:bg-purple-900/30', darkText: 'dark:text-purple-400' },
+  DOCTOR: { bg: 'bg-emerald-100', text: 'text-emerald-700', darkBg: 'dark:bg-emerald-900/30', darkText: 'dark:text-emerald-400' },
+  EMPLOYEE: { bg: 'bg-sky-100', text: 'text-sky-700', darkBg: 'dark:bg-sky-900/30', darkText: 'dark:text-sky-400' },
+}
+
+// Avatar gradient by role
+const AVATAR_GRADIENTS: Record<string, string> = {
+  SUPER_ADMIN: 'from-purple-400 to-purple-600',
+  DOCTOR: 'from-emerald-400 to-emerald-600',
+  EMPLOYEE: 'from-sky-400 to-sky-600',
+}
+
+function getRoleColor(role: string) {
+  return ROLE_COLORS[role] || ROLE_COLORS.EMPLOYEE
+}
+
+function getAvatarGradient(role: string) {
+  return AVATAR_GRADIENTS[role] || AVATAR_GRADIENTS.EMPLOYEE
+}
+
+const roleLabels: Record<string, string> = {
+  SUPER_ADMIN: 'مدير النظام',
+  DOCTOR: 'طبيب',
+  EMPLOYEE: 'موظف',
+}
 
 export function EmployeesPage() {
   const { token, currentClinicId } = useAuthStore()
   const queryClient = useQueryClient()
   const [showForm, setShowForm] = useState(false)
   const [editingEmployee, setEditingEmployee] = useState<any>(null)
+  const [search, setSearch] = useState('')
 
   const { data: employees, isLoading } = useQuery({
     queryKey: ['employees', currentClinicId],
@@ -44,6 +116,33 @@ export function EmployeesPage() {
     },
     enabled: !!currentClinicId,
   })
+
+  // Compute stats
+  const stats = useMemo(() => {
+    const all = employees || []
+    const active = all.filter((e: any) => e.isActive)
+    const doctors = all.filter((e: any) => e.user?.role === 'DOCTOR')
+    const totalSalary = all.reduce((sum: number, e: any) => sum + (e.salary || 0), 0)
+    const avgSalary = all.length > 0 ? Math.round(totalSalary / all.length) : 0
+    return {
+      total: all.length,
+      active: active.length,
+      doctors: doctors.length,
+      avgSalary,
+    }
+  }, [employees])
+
+  // Filter employees by search
+  const filteredEmployees = useMemo(() => {
+    const all = employees || []
+    if (!search.trim()) return all
+    const q = search.trim().toLowerCase()
+    return all.filter(
+      (e: any) =>
+        (e.user?.name || e.name || '').toLowerCase().includes(q) ||
+        (e.user?.email || '').toLowerCase().includes(q)
+    )
+  }, [employees, search])
 
   const createMutation = useMutation({
     mutationFn: async (empData: any) => {
@@ -118,12 +217,6 @@ export function EmployeesPage() {
     },
   })
 
-  const roleLabels: Record<string, string> = {
-    SUPER_ADMIN: 'مدير النظام',
-    DOCTOR: 'طبيب',
-    EMPLOYEE: 'موظف',
-  }
-
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -148,83 +241,199 @@ export function EmployeesPage() {
             <p className="text-sm mt-1">يجب تحديد عيادة لعرض بيانات الموظفين</p>
           </CardContent>
         </Card>
-      ) : isLoading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {[1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-36 rounded-xl" />
-          ))}
-        </div>
-      ) : !employees || employees.length === 0 ? (
-        <Card>
-          <CardContent className="py-12 text-center text-muted-foreground">
-            <UserCog className="w-12 h-12 mx-auto mb-3 opacity-30" />
-            <p>لا يوجد موظفين</p>
-          </CardContent>
-        </Card>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {employees.map((emp: any) => (
-            <Card key={emp.id} className="hover:shadow-md transition-shadow">
-              <CardContent className="p-4">
-                <div className="flex items-start justify-between mb-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-700 font-bold">
-                      {(emp.user?.name || emp.name || 'م').charAt(0)}
-                    </div>
-                    <div>
-                      <h3 className="font-semibold">{emp.user?.name || emp.name}</h3>
-                      <p className="text-sm text-muted-foreground">{emp.user?.email}</p>
-                    </div>
-                  </div>
-                  <Badge variant={emp.isActive ? 'default' : 'secondary'} className={emp.isActive ? 'bg-emerald-100 text-emerald-700' : ''}>
-                    {emp.isActive ? 'نشط' : 'غير نشط'}
-                  </Badge>
-                </div>
+        <>
+          {/* Statistics Cards */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <StatCard
+              title="إجمالي الموظفين"
+              value={stats.total}
+              icon={Users}
+              gradient="from-emerald-500 to-emerald-600"
+            />
+            <StatCard
+              title="الموظفين النشطين"
+              value={stats.active}
+              icon={CheckCircle}
+              gradient="from-teal-500 to-teal-600"
+            />
+            <StatCard
+              title="عدد الأطباء"
+              value={stats.doctors}
+              icon={Stethoscope}
+              gradient="from-green-500 to-green-600"
+            />
+            <StatCard
+              title="متوسط الراتب"
+              value={`${stats.avgSalary.toLocaleString()} ر.س`}
+              icon={DollarSign}
+              gradient="from-cyan-500 to-cyan-600"
+            />
+          </div>
 
-                <div className="space-y-1 text-sm text-muted-foreground">
-                  <p>الدور: {emp.role?.name || roleLabels[emp.user?.role] || 'موظف'}</p>
-                  {emp.user?.phone && <p>الهاتف: {emp.user.phone}</p>}
-                  {emp.salary > 0 && <p>الراتب: {emp.salary.toLocaleString()} ر.س</p>}
-                </div>
+          {/* Search */}
+          <div className="flex items-center gap-3">
+            <div className="relative flex-1 max-w-md">
+              <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+              <Input
+                placeholder="بحث بالاسم أو البريد..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="pr-9"
+              />
+            </div>
+          </div>
 
-                <div className="flex items-center gap-2 mt-3 pt-3 border-t">
+          {isLoading ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {[1, 2, 3].map((i) => (
+                <Skeleton key={i} className="h-48 rounded-xl" />
+              ))}
+            </div>
+          ) : filteredEmployees.length === 0 ? (
+            <Card className="border-dashed border-2">
+              <CardContent className="py-16 text-center">
+                <div className="w-20 h-20 mx-auto mb-4 rounded-full bg-emerald-50 dark:bg-emerald-900/20 flex items-center justify-center">
+                  <UserCog className="w-10 h-10 text-emerald-400" />
+                </div>
+                <h3 className="text-lg font-semibold mb-1">
+                  {search ? 'لا توجد نتائج' : 'لا يوجد موظفين بعد'}
+                </h3>
+                <p className="text-sm text-muted-foreground mb-4 max-w-sm mx-auto">
+                  {search
+                    ? `لم يتم العثور على موظفين مطابقين لـ "${search}"`
+                    : 'ابدأ بإضافة أول موظف إلى العيادة'}
+                </p>
+                {!search && (
                   <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-xs"
+                    className="bg-emerald-600 hover:bg-emerald-700"
                     onClick={() => {
-                      setEditingEmployee(emp)
+                      setEditingEmployee(null)
                       setShowForm(true)
                     }}
                   >
-                    <Edit className="w-3.5 h-3.5 ml-1" />
-                    تعديل
+                    <Plus className="w-4 h-4 ml-1" />
+                    إضافة أول موظف
                   </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-xs"
-                    onClick={() =>
-                      toggleActiveMutation.mutate({ id: emp.id, isActive: !emp.isActive })
-                    }
-                  >
-                    {emp.isActive ? (
-                      <>
-                        <ToggleRight className="w-3.5 h-3.5 ml-1 text-red-500" />
-                        تعطيل
-                      </>
-                    ) : (
-                      <>
-                        <ToggleLeft className="w-3.5 h-3.5 ml-1 text-green-500" />
-                        تفعيل
-                      </>
-                    )}
-                  </Button>
-                </div>
+                )}
               </CardContent>
             </Card>
-          ))}
-        </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filteredEmployees.map((emp: any, index: number) => {
+                const role = emp.user?.role || 'EMPLOYEE'
+                const roleColor = getRoleColor(role)
+                const avatarGradient = getAvatarGradient(role)
+                const empName = emp.user?.name || emp.name || 'م'
+                return (
+                  <Card
+                    key={emp.id}
+                    className={`hover:shadow-lg transition-all duration-300 overflow-hidden animate-fade-in-up group ${
+                      emp.isActive
+                        ? 'hover:border-emerald-200 dark:hover:border-emerald-800'
+                        : 'opacity-75'
+                    }`}
+                    style={{ animationDelay: `${index * 60}ms` }}
+                  >
+                    {/* Gradient Top Strip */}
+                    <div className={`h-1.5 bg-gradient-to-l ${avatarGradient}`} />
+                    <CardContent className="p-4">
+                      <div className="flex items-start justify-between mb-3">
+                        <div className="flex items-center gap-3">
+                          {/* Gradient Avatar */}
+                          <div className={`w-11 h-11 rounded-full bg-gradient-to-br ${avatarGradient} flex items-center justify-center text-white font-bold text-sm shadow-sm`}>
+                            {empName.charAt(0)}
+                          </div>
+                          <div>
+                            <h3 className="font-semibold">{empName}</h3>
+                            <p className="text-xs text-muted-foreground" dir="ltr">{emp.user?.email}</p>
+                          </div>
+                        </div>
+                        <Badge
+                          variant={emp.isActive ? 'default' : 'secondary'}
+                          className={emp.isActive ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400' : ''}
+                        >
+                          {emp.isActive ? 'نشط' : 'غير نشط'}
+                        </Badge>
+                      </div>
+
+                      {/* Role Badge */}
+                      <div className="flex items-center gap-2 mb-2">
+                        <Badge className={`${roleColor.bg} ${roleColor.text} ${roleColor.darkBg} ${roleColor.darkText} text-xs gap-1`}>
+                          {role === 'DOCTOR' && <Stethoscope className="w-3 h-3" />}
+                          {role === 'SUPER_ADMIN' && <UserCog className="w-3 h-3" />}
+                          {emp.role?.name || roleLabels[role] || 'موظف'}
+                        </Badge>
+                      </div>
+
+                      <div className="space-y-1.5 text-sm text-muted-foreground">
+                        {emp.user?.phone && (
+                          <div className="flex items-center gap-2">
+                            <Phone className="w-3.5 h-3.5 shrink-0" />
+                            <span dir="ltr" className="text-right">{emp.user.phone}</span>
+                          </div>
+                        )}
+                        {emp.salary > 0 && (
+                          <div className="flex items-center gap-2">
+                            <DollarSign className="w-3.5 h-3.5 shrink-0 text-emerald-500" />
+                            <span>{emp.salary.toLocaleString()} ر.س</span>
+                          </div>
+                        )}
+                        {emp.commission > 0 && (
+                          <div className="flex items-center gap-2">
+                            <Percent className="w-3.5 h-3.5 shrink-0 text-teal-500" />
+                            <span>عمولة: {emp.commission}%</span>
+                          </div>
+                        )}
+                        {emp.hireDate && (
+                          <div className="flex items-center gap-2">
+                            <Calendar className="w-3.5 h-3.5 shrink-0 text-green-500" />
+                            <span>تاريخ التعيين: {new Date(emp.hireDate).toLocaleDateString('ar')}</span>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2 mt-3 pt-3 border-t">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-xs"
+                          onClick={() => {
+                            setEditingEmployee(emp)
+                            setShowForm(true)
+                          }}
+                        >
+                          <Edit className="w-3.5 h-3.5 ml-1" />
+                          تعديل
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-xs"
+                          onClick={() =>
+                            toggleActiveMutation.mutate({ id: emp.id, isActive: !emp.isActive })
+                          }
+                        >
+                          {emp.isActive ? (
+                            <>
+                              <ToggleRight className="w-3.5 h-3.5 ml-1 text-red-500" />
+                              تعطيل
+                            </>
+                          ) : (
+                            <>
+                              <ToggleLeft className="w-3.5 h-3.5 ml-1 text-green-500" />
+                              تفعيل
+                            </>
+                          )}
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )
+              })}
+            </div>
+          )}
+        </>
       )}
 
       <EmployeeFormDialog

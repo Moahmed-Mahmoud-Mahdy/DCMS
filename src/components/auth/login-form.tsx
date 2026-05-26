@@ -112,9 +112,9 @@ export function LoginForm() {
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <Label htmlFor="password">كلمة المرور</Label>
-                  <a href="#" className="text-xs text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 hover:underline">
+                  <span className="text-xs text-muted-foreground">
                     نسيت كلمة المرور؟
-                  </a>
+                  </span>
                 </div>
                 <div className="relative">
                   <Lock className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />

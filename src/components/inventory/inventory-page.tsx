@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@/stores/auth-store'
 import { Card, CardContent } from '@/components/ui/card'
@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Progress } from '@/components/ui/progress'
 import {
   Dialog,
   DialogContent,
@@ -33,9 +34,73 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { Package, Plus, Search, AlertTriangle, Edit, Building2 } from 'lucide-react'
+import {
+  Package,
+  Plus,
+  Search,
+  AlertTriangle,
+  Edit,
+  Building2,
+  Boxes,
+  TrendingDown,
+  DollarSign,
+  XCircle,
+  BarChart3,
+} from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
 
+// ── Stat Card ────────────────────────────────────────────────────────
+function StatCard({ icon: Icon, label, value, sub, colorClass, accent }: {
+  icon: React.ElementType; label: string; value: string | number; sub?: string; colorClass: string; accent?: string
+}) {
+  return (
+    <Card className={`relative overflow-hidden transition-shadow hover:shadow-md ${accent || ''}`}>
+      <CardContent className="p-4 flex items-center gap-3">
+        <div className={`w-11 h-11 rounded-xl flex items-center justify-center ${colorClass}`}>
+          <Icon className="w-5 h-5" />
+        </div>
+        <div>
+          <p className="text-2xl font-bold leading-none">{value}</p>
+          <p className="text-xs text-muted-foreground mt-0.5">{label}</p>
+          {sub && <p className="text-[10px] text-muted-foreground/70 mt-0.5">{sub}</p>}
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
+// ── Stock Status Dot ─────────────────────────────────────────────────
+function StockDot({ status }: { status: 'ok' | 'low' | 'out' }) {
+  const colors = {
+    ok: 'bg-emerald-500',
+    low: 'bg-amber-500',
+    out: 'bg-red-500',
+  }
+  return (
+    <span className={`inline-block w-2.5 h-2.5 rounded-full ${colors[status]} shrink-0`} />
+  )
+}
+
+// ── Stock Progress ───────────────────────────────────────────────────
+function StockProgress({ quantity, minQuantity }: { quantity: number; minQuantity: number }) {
+  const maxRef = Math.max(minQuantity * 3, 1)
+  const pct = Math.min(100, Math.round((quantity / maxRef) * 100))
+  const color =
+    quantity === 0
+      ? '[&>div]:bg-red-500'
+      : quantity <= minQuantity
+        ? '[&>div]:bg-amber-500'
+        : '[&>div]:bg-emerald-500'
+
+  return (
+    <div className="flex items-center gap-2 min-w-[100px]">
+      <Progress value={pct} className={`h-2 flex-1 ${color}`} />
+      <span className="text-xs text-muted-foreground w-8 text-left tabular-nums">{pct}%</span>
+    </div>
+  )
+}
+
+// ── Main Component ───────────────────────────────────────────────────
 export function InventoryPage() {
   const { token, currentClinicId } = useAuthStore()
   const queryClient = useQueryClient()
@@ -106,16 +171,61 @@ export function InventoryPage() {
     medication: 'أدوية',
   }
 
+  // ── Computed Statistics ─────────────────────────────────────────────
+  const inventoryStats = useMemo(() => {
+    const all = items || []
+    const totalItems = all.length
+    const lowStock = all.filter((i: any) => i.quantity > 0 && i.quantity <= i.minQuantity).length
+    const outOfStock = all.filter((i: any) => i.quantity === 0).length
+    const totalValue = all.reduce((sum: number, i: any) => sum + (i.quantity * (i.unitPrice || 0)), 0)
+    return { totalItems, lowStock, outOfStock, totalValue }
+  }, [items])
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" dir="rtl">
+      {/* ── Header ─────────────────────────────────────────────────── */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <h2 className="text-2xl font-bold">المخزون</h2>
+        <h2 className="text-2xl font-bold flex items-center gap-2">
+          <Boxes className="w-6 h-6 text-emerald-600" />
+          المخزون
+        </h2>
         <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => { setEditingItem(null); setShowForm(true) }}>
           <Plus className="w-4 h-4 ml-1" />
           إضافة عنصر
         </Button>
       </div>
 
+      {/* ── Summary Statistics ──────────────────────────────────────── */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <StatCard
+          icon={Package}
+          label="إجمالي العناصر"
+          value={inventoryStats.totalItems}
+          colorClass="bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+        />
+        <StatCard
+          icon={TrendingDown}
+          label="مخزون منخفض"
+          value={inventoryStats.lowStock}
+          colorClass="bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300"
+          accent={inventoryStats.lowStock > 0 ? 'border-amber-300 dark:border-amber-700' : ''}
+        />
+        <StatCard
+          icon={DollarSign}
+          label="إجمالي القيمة"
+          value={`${inventoryStats.totalValue.toLocaleString()} ر.س`}
+          colorClass="bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300"
+        />
+        <StatCard
+          icon={XCircle}
+          label="نفذ من المخزون"
+          value={inventoryStats.outOfStock}
+          colorClass="bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-300"
+          accent={inventoryStats.outOfStock > 0 ? 'border-red-300 dark:border-red-700' : ''}
+        />
+      </div>
+
+      {/* ── Filters ────────────────────────────────────────────────── */}
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative">
           <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -134,6 +244,7 @@ export function InventoryPage() {
         </Select>
       </div>
 
+      {/* ── Content ────────────────────────────────────────────────── */}
       {!currentClinicId ? (
         <Card>
           <CardContent className="py-12 text-center text-muted-foreground">
@@ -145,49 +256,71 @@ export function InventoryPage() {
       ) : isLoading ? (
         <div className="space-y-3">{[1, 2, 3].map((i) => <Skeleton key={i} className="h-14" />)}</div>
       ) : filteredItems.length === 0 ? (
-        <Card>
+        <Card className="border-dashed">
           <CardContent className="py-12 text-center text-muted-foreground">
             <Package className="w-12 h-12 mx-auto mb-3 opacity-30" />
             <p>لا توجد عناصر</p>
           </CardContent>
         </Card>
       ) : (
-        <div className="rounded-lg border bg-white overflow-hidden">
+        <div className="rounded-lg border bg-card overflow-hidden">
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead>الحالة</TableHead>
                 <TableHead>الاسم</TableHead>
                 <TableHead>الفئة</TableHead>
                 <TableHead>الكمية</TableHead>
                 <TableHead>الحد الأدنى</TableHead>
+                <TableHead>مستوى المخزون</TableHead>
                 <TableHead>الوحدة</TableHead>
                 <TableHead>سعر الوحدة</TableHead>
-                <TableHead>الحالة</TableHead>
+                <TableHead>القيمة الإجمالية</TableHead>
                 <TableHead>إجراءات</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filteredItems.map((item: any) => {
-                const isLow = item.quantity <= item.minQuantity
+                const isOut = item.quantity === 0
+                const isLow = !isOut && item.quantity <= item.minQuantity
+                const stockStatus: 'ok' | 'low' | 'out' = isOut ? 'out' : isLow ? 'low' : 'ok'
+                const totalValue = (item.quantity || 0) * (item.unitPrice || 0)
+
                 return (
-                  <TableRow key={item.id} className={isLow ? 'bg-red-50' : ''}>
+                  <TableRow
+                    key={item.id}
+                    className={`
+                      transition-colors
+                      ${isOut ? 'bg-red-50/80 dark:bg-red-950/20' : ''}
+                      ${isLow ? 'bg-amber-50/60 dark:bg-amber-950/15' : ''}
+                      hover:bg-muted/50
+                    `}
+                  >
+                    <TableCell>
+                      <StockDot status={stockStatus} />
+                    </TableCell>
                     <TableCell className="font-medium">
                       <div className="flex items-center gap-2">
                         {item.name}
-                        {isLow && <AlertTriangle className="w-4 h-4 text-red-500" />}
+                        {(isLow || isOut) && (
+                          <AlertTriangle className={`w-4 h-4 ${isOut ? 'text-red-500' : 'text-amber-500'}`} />
+                        )}
                       </div>
                     </TableCell>
                     <TableCell>{categoryLabels[item.category] || item.category || '-'}</TableCell>
-                    <TableCell className={isLow ? 'text-red-600 font-bold' : ''}>{item.quantity}</TableCell>
-                    <TableCell>{item.minQuantity}</TableCell>
-                    <TableCell>{item.unit || '-'}</TableCell>
-                    <TableCell>{item.unitPrice?.toLocaleString()} ر.س</TableCell>
                     <TableCell>
-                      {isLow ? (
-                        <Badge className="bg-red-100 text-red-700">مخزون منخفض</Badge>
-                      ) : (
-                        <Badge className="bg-green-100 text-green-700">متوفر</Badge>
-                      )}
+                      <span className={`font-semibold tabular-nums ${isOut ? 'text-red-600 dark:text-red-400' : isLow ? 'text-amber-600 dark:text-amber-400' : ''}`}>
+                        {item.quantity}
+                      </span>
+                    </TableCell>
+                    <TableCell className="text-muted-foreground tabular-nums">{item.minQuantity}</TableCell>
+                    <TableCell>
+                      <StockProgress quantity={item.quantity} minQuantity={item.minQuantity} />
+                    </TableCell>
+                    <TableCell>{item.unit || '-'}</TableCell>
+                    <TableCell className="tabular-nums">{item.unitPrice?.toLocaleString()} ر.س</TableCell>
+                    <TableCell>
+                      <span className="font-medium tabular-nums">{totalValue.toLocaleString()} ر.س</span>
                     </TableCell>
                     <TableCell>
                       <Button variant="ghost" size="sm" onClick={() => { setEditingItem(item); setShowForm(true) }}>

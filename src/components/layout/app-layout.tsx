@@ -93,8 +93,24 @@ export function AppLayout() {
             </motion.div>
           </AnimatePresence>
         </main>
-        <footer className="border-t bg-white dark:bg-gray-900 px-4 py-3 text-center text-xs text-muted-foreground">
-          <p>© 2025 DCMS - نظام إدارة عيادات الأسنان &nbsp;|&nbsp; الإصدار 1.0.0</p>
+        <footer className="border-t bg-white/80 dark:bg-gray-900/80 backdrop-blur-sm px-6 py-3 text-xs text-muted-foreground no-print">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div className="w-5 h-5 rounded bg-emerald-500 flex items-center justify-center">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="white" className="text-white">
+                  <path d="M12 2C9.24 2 7 4.24 7 7c0 1.63.78 3.09 2 4.01V22l3-3 3 3V11.01c1.22-.92 2-2.38 2-4.01 0-2.76-2.24-5-5-5z" />
+                </svg>
+              </div>
+              <span className="font-medium text-foreground/70">DCMS</span>
+              <span className="text-muted-foreground/50">|</span>
+              <span>نظام إدارة عيادات الأسنان</span>
+            </div>
+            <div className="flex items-center gap-3">
+              <span>الإصدار 1.0.0</span>
+              <span className="text-muted-foreground/50">|</span>
+              <span>© 2026 جميع الحقوق محفوظة</span>
+            </div>
+          </div>
         </footer>
       </div>
     </div>

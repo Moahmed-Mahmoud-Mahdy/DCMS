@@ -20,6 +20,15 @@ import {
   Stethoscope,
   ArrowUpRight,
   ArrowDownRight,
+  Clock,
+  CheckCircle2,
+  Activity,
+  Sun,
+  Moon,
+  Sunrise,
+  Zap,
+  BarChart3,
+  UserCheck,
 } from 'lucide-react'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts'
 import { ScrollText } from 'lucide-react'
@@ -72,7 +81,7 @@ export function DashboardPage() {
   const { data: recentLogs } = useQuery({
     queryKey: ['dashboard-audit-logs', currentClinicId],
     queryFn: async () => {
-      const res = await fetch(`/api/audit-logs?limit=5`, {
+      const res = await fetch(`/api/audit-logs?limit=10`, {
         headers: { Authorization: `Bearer ${token}` },
       })
       if (!res.ok) return []
@@ -80,10 +89,46 @@ export function DashboardPage() {
     },
   })
 
+  const { data: todayAppointments } = useQuery({
+    queryKey: ['dashboard-today-appointments', currentClinicId],
+    queryFn: async () => {
+      if (!currentClinicId) return []
+      const today = new Date().toISOString().split('T')[0]
+      const res = await fetch(`/api/appointments?clinicId=${currentClinicId}&date=${today}&limit=10`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) return []
+      return res.json() as Promise<any[]>
+    },
+    enabled: !!currentClinicId,
+  })
+
   const isSuperAdmin = user?.role === 'SUPER_ADMIN'
   const isDoctor = user?.role === 'DOCTOR'
 
   const todayDate = new Date().toLocaleDateString('ar', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
+
+  // Greeting based on time of day
+  const getGreeting = () => {
+    const hour = new Date().getHours()
+    if (hour >= 5 && hour < 12) return { text: 'صباح الخير', icon: Sunrise, color: 'text-amber-500' }
+    if (hour >= 12 && hour < 17) return { text: 'مساء الخير', icon: Sun, color: 'text-orange-500' }
+    if (hour >= 17 && hour < 21) return { text: 'مساء الخير', icon: Moon, color: 'text-indigo-500' }
+    return { text: 'مساء الخير', icon: Moon, color: 'text-slate-400' }
+  }
+
+  const greeting = getGreeting()
+
+  // Activity action icons and colors
+  const getActivityStyle = (action: string, module: string) => {
+    const actionMap: Record<string, { icon: React.ElementType; color: string; bg: string }> = {
+      CREATE: { icon: Plus, color: 'text-emerald-600 dark:text-emerald-400', bg: 'bg-emerald-100 dark:bg-emerald-900/30' },
+      UPDATE: { icon: Activity, color: 'text-blue-600 dark:text-blue-400', bg: 'bg-blue-100 dark:bg-blue-900/30' },
+      DELETE: { icon: TrendingDown, color: 'text-red-600 dark:text-red-400', bg: 'bg-red-100 dark:bg-red-900/30' },
+      LOGIN: { icon: UserCheck, color: 'text-purple-600 dark:text-purple-400', bg: 'bg-purple-100 dark:bg-purple-900/30' },
+    }
+    return actionMap[action] || { icon: Activity, color: 'text-gray-600 dark:text-gray-400', bg: 'bg-gray-100 dark:bg-gray-900/30' }
+  }
 
   if (isLoading) {
     return (
@@ -103,8 +148,15 @@ export function DashboardPage() {
     return (
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <h2 className="text-2xl font-bold">لوحة التحكم</h2>
-          <p className="text-sm text-muted-foreground">{todayDate}</p>
+          <div className="flex items-center gap-3">
+            <div className={`w-10 h-10 rounded-full bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center ${greeting.color}`}>
+              <greeting.icon className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-2xl font-bold">{greeting.text}، {user?.name || 'مدير'}</h2>
+              <p className="text-sm text-muted-foreground">{todayDate}</p>
+            </div>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -181,20 +233,24 @@ export function DashboardPage() {
           <CardContent>
             {recentLogs && recentLogs.length > 0 ? (
               <div className="space-y-3">
-                {recentLogs.slice(0, 5).map((log: any) => (
-                  <div key={log.id} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg">
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center text-emerald-700 dark:text-emerald-400 text-xs font-bold">
-                        {log.user?.name?.charAt(0) || '؟'}
+                {recentLogs.slice(0, 5).map((log: any) => {
+                  const style = getActivityStyle(log.action, log.module)
+                  const ActionIcon = style.icon
+                  return (
+                    <div key={log.id} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+                      <div className="flex items-center gap-3">
+                        <div className={`w-9 h-9 rounded-lg ${style.bg} flex items-center justify-center`}>
+                          <ActionIcon className={`w-4 h-4 ${style.color}`} />
+                        </div>
+                        <div>
+                          <p className="text-sm font-medium">{log.user?.name || 'مستخدم'}</p>
+                          <p className="text-xs text-muted-foreground">{log.details || log.action}</p>
+                        </div>
                       </div>
-                      <div>
-                        <p className="text-sm font-medium">{log.user?.name || 'مستخدم'}</p>
-                        <p className="text-xs text-muted-foreground">{log.details || log.action}</p>
-                      </div>
+                      <span className="text-xs text-muted-foreground">{new Date(log.createdAt).toLocaleString('ar')}</span>
                     </div>
-                    <span className="text-xs text-muted-foreground">{new Date(log.createdAt).toLocaleString('ar')}</span>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             ) : (
               <EmptyState icon={ScrollText} message="لا يوجد نشاط حديث" />
@@ -208,14 +264,20 @@ export function DashboardPage() {
   // Doctor / Employee view
   return (
     <div className="space-y-6">
+      {/* Greeting Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div>
-          <h2 className="text-2xl font-bold">لوحة التحكم</h2>
-          <p className="text-sm text-muted-foreground mt-1">مرحباً، {user?.name || 'مستخدم'}</p>
+        <div className="flex items-center gap-3">
+          <div className={`w-12 h-12 rounded-full bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center ${greeting.color}`}>
+            <greeting.icon className="w-6 h-6" />
+          </div>
+          <div>
+            <h2 className="text-2xl font-bold">{greeting.text}، {user?.name || 'مستخدم'}</h2>
+            <p className="text-sm text-muted-foreground mt-1">{todayDate}</p>
+          </div>
         </div>
-        <p className="text-sm text-muted-foreground">{todayDate}</p>
       </div>
 
+      {/* Main Stat Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <StatCard
           title="إجمالي العيادات"
@@ -230,7 +292,7 @@ export function DashboardPage() {
           title="مواعيد اليوم"
           value={stats?.todayAppointments ?? 0}
           icon={CalendarDays}
-          gradient="from-blue-500 to-blue-600"
+          gradient="from-teal-500 to-teal-600"
           iconBg="bg-white/20"
           iconColor="text-white"
           trend={{ value: 5, isUp: true }}
@@ -263,8 +325,36 @@ export function DashboardPage() {
           gradient="from-orange-400 to-orange-500"
           iconBg="bg-white/20"
           iconColor="text-white"
-          trend={{ value: stats?.lowStockAlerts ?? 0 > 0 ? 1 : 0, isUp: false }}
+          trend={{ value: (stats?.lowStockAlerts ?? 0) > 0 ? 1 : 0, isUp: false }}
           onClick={() => navigate('inventory')}
+        />
+      </div>
+
+      {/* Quick Stats Row - Mini Icon Stats */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <MiniStatCard
+          icon={Users}
+          iconBg="bg-emerald-50 dark:bg-emerald-900/30"
+          iconColor="text-emerald-600 dark:text-emerald-400"
+          title="مرضى هذا الأسبوع"
+          value={stats?.totalPatients ?? 0}
+          subtitle="إجمالي المرضى المسجلين"
+        />
+        <MiniStatCard
+          icon={BarChart3}
+          iconBg="bg-teal-50 dark:bg-teal-900/30"
+          iconColor="text-teal-600 dark:text-teal-400"
+          title="اتجاه الإيرادات"
+          value={(stats?.revenueToday ?? 0) > 0 ? 'متصاعد' : 'ثابت'}
+          subtitle={`إيرادات اليوم: ${(stats?.revenueToday ?? 0).toLocaleString()} ر.س`}
+        />
+        <MiniStatCard
+          icon={CheckCircle2}
+          iconBg="bg-green-50 dark:bg-green-900/30"
+          iconColor="text-green-600 dark:text-green-400"
+          title="نسبة إتمام المواعيد"
+          value={`${(stats?.todayAppointments ?? 0) > 0 ? Math.round(((stats?.recentAppointments?.filter((a: any) => a.status === 'COMPLETED').length ?? 0) / Math.max(stats?.todayAppointments ?? 1, 1)) * 100) : 0}%`}
+          subtitle={`${stats?.todayAppointments ?? 0} موعد اليوم`}
         />
       </div>
 
@@ -300,6 +390,77 @@ export function DashboardPage() {
           />
         )}
       </div>
+
+      {/* Today's Schedule - Timeline */}
+      <Card className="shadow-sm">
+        <CardHeader className="flex flex-row items-center justify-between">
+          <CardTitle className="flex items-center gap-2">
+            <Clock className="w-5 h-5 text-emerald-600" />
+            مواعيد اليوم
+          </CardTitle>
+          <Button variant="ghost" size="sm" onClick={() => navigate('appointments')} className="text-emerald-600">
+            عرض الكل
+          </Button>
+        </CardHeader>
+        <CardContent>
+          {todayAppointments && todayAppointments.length > 0 ? (
+            <div className="relative">
+              {/* Timeline line */}
+              <div className="absolute right-[19px] top-2 bottom-2 w-0.5 bg-emerald-200 dark:bg-emerald-800" />
+              <div className="space-y-4">
+                {todayAppointments.map((apt: any, index: number) => {
+                  const isCompleted = apt.status === 'COMPLETED'
+                  const isCancelled = apt.status === 'CANCELLED'
+                  const isCurrent = apt.status === 'IN_TREATMENT' || apt.status === 'ARRIVED'
+                  const dotColor = isCompleted
+                    ? 'bg-emerald-500'
+                    : isCancelled
+                      ? 'bg-red-400'
+                      : isCurrent
+                        ? 'bg-teal-500 ring-4 ring-teal-100 dark:ring-teal-900/30'
+                        : 'bg-amber-400'
+                  return (
+                    <div key={apt.id} className="relative flex items-start gap-4 pr-2">
+                      {/* Timeline dot */}
+                      <div className={`relative z-10 w-4 h-4 rounded-full ${dotColor} mt-1 shrink-0 transition-all`} />
+                      {/* Content */}
+                      <div className={`flex-1 p-3 rounded-lg border transition-colors ${
+                        isCurrent
+                          ? 'bg-teal-50 dark:bg-teal-900/10 border-teal-200 dark:border-teal-800 shadow-sm'
+                          : isCompleted
+                            ? 'bg-emerald-50/50 dark:bg-emerald-900/5 border-emerald-100 dark:border-emerald-900/20'
+                            : isCancelled
+                              ? 'bg-red-50/50 dark:bg-red-900/5 border-red-100 dark:border-red-900/20 opacity-60'
+                              : 'bg-gray-50 dark:bg-gray-800/50 border-gray-100 dark:border-gray-700'
+                      }`}>
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center text-emerald-700 dark:text-emerald-400 text-xs font-bold">
+                              {apt.patient?.name?.charAt(0) || '؟'}
+                            </div>
+                            <div>
+                              <p className="font-medium text-sm">{apt.patient?.name || apt.patientName || '-'}</p>
+                              <p className="text-xs text-muted-foreground">{apt.service?.name || apt.serviceName || '-'}</p>
+                            </div>
+                          </div>
+                          <div className="text-left flex items-center gap-2">
+                            <div className="text-left">
+                              <p className="text-sm font-mono tabular-nums" dir="ltr">{apt.startTime}</p>
+                              <StatusBadge status={apt.status} />
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          ) : (
+            <EmptyState icon={CalendarDays} message="لا توجد مواعيد لهذا اليوم" />
+          )}
+        </CardContent>
+      </Card>
 
       {/* Revenue Chart */}
       <Card className="shadow-sm">
@@ -347,12 +508,17 @@ export function DashboardPage() {
                   key={apt.id}
                   className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
                 >
-                  <div>
-                    <p className="font-medium">{apt.patientName}</p>
-                    <p className="text-sm text-muted-foreground">{apt.serviceName}</p>
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-full bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center text-emerald-700 dark:text-emerald-400 text-xs font-bold">
+                      {apt.patientName?.charAt(0) || '؟'}
+                    </div>
+                    <div>
+                      <p className="font-medium">{apt.patientName}</p>
+                      <p className="text-sm text-muted-foreground">{apt.serviceName}</p>
+                    </div>
                   </div>
                   <div className="text-left">
-                    <p className="text-sm">{apt.startTime}</p>
+                    <p className="text-sm font-mono">{apt.startTime}</p>
                     <StatusBadge status={apt.status} />
                   </div>
                 </div>
@@ -364,7 +530,7 @@ export function DashboardPage() {
         </CardContent>
       </Card>
 
-      {/* Recent Activity */}
+      {/* Recent Activity with Action Icons */}
       <Card className="shadow-sm">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -375,20 +541,24 @@ export function DashboardPage() {
         <CardContent>
           {recentLogs && recentLogs.length > 0 ? (
             <div className="space-y-3">
-              {recentLogs.slice(0, 5).map((log: any) => (
-                <div key={log.id} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center text-emerald-700 dark:text-emerald-400 text-xs font-bold">
-                      {log.user?.name?.charAt(0) || '؟'}
+              {recentLogs.slice(0, 6).map((log: any) => {
+                const style = getActivityStyle(log.action, log.module)
+                const ActionIcon = style.icon
+                return (
+                  <div key={log.id} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+                    <div className="flex items-center gap-3">
+                      <div className={`w-9 h-9 rounded-lg ${style.bg} flex items-center justify-center`}>
+                        <ActionIcon className={`w-4 h-4 ${style.color}`} />
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium">{log.user?.name || 'مستخدم'}</p>
+                        <p className="text-xs text-muted-foreground">{log.details || log.action}</p>
+                      </div>
                     </div>
-                    <div>
-                      <p className="text-sm font-medium">{log.user?.name || 'مستخدم'}</p>
-                      <p className="text-xs text-muted-foreground">{log.details || log.action}</p>
-                    </div>
+                    <span className="text-xs text-muted-foreground whitespace-nowrap">{new Date(log.createdAt).toLocaleString('ar')}</span>
                   </div>
-                  <span className="text-xs text-muted-foreground">{new Date(log.createdAt).toLocaleString('ar')}</span>
-                </div>
-              ))}
+                )
+              })}
             </div>
           ) : (
             <EmptyState icon={ScrollText} message="لا يوجد نشاط حديث" />
@@ -438,6 +608,39 @@ function StatCard({
           </div>
           <p className="text-2xl font-bold">{value}</p>
           <p className="text-sm text-white/80 mt-1">{title}</p>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
+function MiniStatCard({
+  icon: Icon,
+  iconBg,
+  iconColor,
+  title,
+  value,
+  subtitle,
+}: {
+  icon: React.ElementType
+  iconBg: string
+  iconColor: string
+  title: string
+  value: number | string
+  subtitle: string
+}) {
+  return (
+    <Card className="border-0 shadow-sm hover:shadow-md transition-all duration-300">
+      <CardContent className="p-4">
+        <div className="flex items-center gap-3">
+          <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${iconBg}`}>
+            <Icon className={`w-5 h-5 ${iconColor}`} />
+          </div>
+          <div className="flex-1">
+            <p className="text-xs text-muted-foreground">{title}</p>
+            <p className="text-lg font-bold">{value}</p>
+            <p className="text-xs text-muted-foreground/70">{subtitle}</p>
+          </div>
         </div>
       </CardContent>
     </Card>
