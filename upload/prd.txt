@@ -1,0 +1,115 @@
+PRD (Product Requirements Document)
+Product Name
+
+Dental Clinic Management System (DCMS)
+
+Product Vision
+
+نظام ويب لإدارة عيادات الأسنان يسمح للدكتور بإدارة:
+
+العيادات
+المرضى
+الحجوزات
+الموظفين
+الحسابات
+الرواتب
+المخزون
+التقارير
+
+من لوحة تحكم واحدة.
+
+Target Users
+Super Admin
+
+مالك النظام.
+
+Doctor
+
+صاحب العيادة.
+
+Employees
+Receptionist
+Assistant
+Custom Roles
+Main Goals
+Goal 1
+
+إدارة كاملة للمرضى.
+
+Goal 2
+
+إدارة الحجوزات.
+
+Goal 3
+
+إدارة الحسابات والخزنة.
+
+Goal 4
+
+إدارة الموظفين والصلاحيات.
+
+Goal 5
+
+إدارة المخزون.
+
+Goal 6
+
+تقارير مالية وتشغيلية.
+
+Core Modules
+Authentication
+Login
+Logout
+Change Password
+Clinic Management
+Create Clinic
+Edit Clinic
+Archive Clinic
+Staff Management
+Create Employee
+Edit Employee
+Archive Employee
+Role & Permission Management
+Create Role
+Assign Permissions
+Edit Permissions
+Patient Management
+Create Patient
+Search Patient
+Edit Patient
+Archive Patient
+Appointment Management
+Add Appointment
+Edit Appointment
+Cancel Appointment
+Calendar View
+Services Management
+Add Service
+Edit Service
+Set Price
+Treatments
+Record Treatments
+Treatment History
+Financial Management
+Payments
+Expenses
+Cashbox
+Refunds
+Inventory Management
+Stock Tracking
+Alerts
+Manual / Auto Deduction
+Attendance & Payroll
+Check In
+Check Out
+Salary
+Commission
+Reports
+Financial Reports
+Patient Reports
+Appointment Reports
+Inventory Reports
+Notifications
+Upcoming Appointments
+Low Inventory
+Pending Payments

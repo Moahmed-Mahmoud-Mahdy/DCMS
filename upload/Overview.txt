@@ -1,0 +1,121 @@
+Project Overview
+Project Name
+
+Dental Clinic Management System (DCMS)
+
+Project Description
+
+Dental Clinic Management System is a web-based platform designed to help dental clinic owners manage clinics, patients, appointments, employees, finances, inventory, and reports from a single centralized system.
+
+The system supports multiple clinics under a single doctor account while keeping each clinic's data isolated.
+
+The platform includes role-based access control, customizable employee permissions, financial tracking, payroll management, attendance monitoring, inventory management, and detailed reporting.
+
+The first release will focus on Arabic language support and web platform only.
+
+System Roles
+Super Admin
+
+Responsible for:
+
+Creating doctor accounts
+Managing all doctors
+Viewing all clinics
+Viewing all financial data
+Managing subscriptions in future versions
+Doctor
+
+Responsible for:
+
+Managing clinics
+Managing employees
+Managing services
+Managing finances
+Managing inventory
+Viewing reports
+Creating custom roles and permissions
+Employee
+
+Examples:
+
+Receptionist
+Assistant
+Custom Roles
+
+Permissions are assigned by the doctor.
+
+Core Features
+Authentication
+Login
+Logout
+Change Password
+Clinic Management
+Add Clinic
+Edit Clinic
+Archive Clinic
+Employee Management
+Add Employee
+Edit Employee
+Attendance Tracking
+Payroll Management
+Patient Management
+Add Patient
+Edit Patient
+Search Patient
+Archive Patient
+Appointment Management
+Calendar View
+Schedule Appointment
+Reschedule Appointment
+Cancel Appointment
+Services & Treatments
+Create Services
+Set Prices
+Track Treatments
+Financial Management
+Payments
+Expenses
+Cashbox
+Refunds
+Daily Closing
+Inventory Management
+Stock Tracking
+Low Stock Alerts
+Manual/Automatic Stock Deduction
+Reporting System
+Financial Reports
+Appointment Reports
+Patient Reports
+Inventory Reports
+Notification Center
+Upcoming Appointments
+Low Inventory Alerts
+Pending Payments
+Audit Log
+
+Track all user activities.
+
+Technology Requirements
+
+Frontend:
+
+Angular
+Bootstrap
+
+Backend:
+
+Modular Architecture
+API-first Design
+
+Database:
+
+Relational Database Design
+Future migration compatibility with Firebase
+
+Language:
+
+Arabic (RTL)
+
+Platform:
+
+Web Application

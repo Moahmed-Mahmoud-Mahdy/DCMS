@@ -1,0 +1,44 @@
+UI Requirements
+
+مثال:
+
+Login Screen
+Email
+Password
+Role Selector
+Doctor Dashboard
+
+Cards:
+
+Total Clinics
+Today's Appointments
+Revenue Today
+Expenses Today
+Low Stock Alerts
+Clinic Dashboard
+
+Cards:
+
+Patients
+Appointments
+Employees
+Revenue
+Patients Page
+Table
+Search
+Add Patient Modal
+Appointments Page
+Calendar View
+Daily View
+Weekly View
+Finance Page
+Payments
+Expenses
+Cashbox
+Inventory Page
+Products Table
+Low Stock Alerts
+Reports Page
+Charts
+Filters
+Export PDF

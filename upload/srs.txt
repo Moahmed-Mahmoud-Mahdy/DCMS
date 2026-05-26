@@ -1,0 +1,160 @@
+SRS (Software Requirements Specification)
+Functional Requirements
+FR-001 Login
+
+النظام يجب أن يسمح للمستخدم بتسجيل الدخول بواسطة:
+
+Email
+Password
+FR-002 Role Detection
+
+النظام يحدد:
+
+Super Admin
+Doctor
+Employee
+
+بعد تسجيل الدخول.
+
+FR-003 Doctor Dashboard
+
+يجب أن يعرض:
+
+عدد المرضى
+عدد الحجوزات
+الإيرادات
+المصروفات
+حالة المخزون
+FR-004 Clinic Management
+
+الدكتور يستطيع:
+
+إنشاء عيادة
+تعديل عيادة
+حذف عيادة
+FR-005 Employee Management
+
+الدكتور يستطيع:
+
+إضافة موظف
+تعديل موظف
+إيقاف موظف
+FR-006 Role Management
+
+الدكتور يستطيع:
+
+إنشاء Roles
+تعيين صلاحيات
+FR-007 Patient Management
+
+النظام يسمح:
+
+إضافة مريض
+تعديل بياناته
+أرشفة المريض
+Validation
+
+رقم الهاتف لا يتكرر داخل نفس العيادة.
+
+FR-008 Appointment Management
+
+النظام يسمح:
+
+إضافة موعد
+تعديل موعد
+إلغاء موعد
+Validation
+
+لا يمكن وجود حجزين بنفس الوقت.
+
+FR-009 Appointment Status
+
+الحالات:
+
+بانتظار التأكيد
+مؤكد
+حضر
+تحت العلاج
+مكتمل
+ملغي
+لم يحضر
+FR-010 Services
+
+الدكتور يحدد:
+
+اسم الخدمة
+السعر
+FR-011 Payments
+
+النظام يحسب:
+
+Remaining = Total - Paid
+
+تلقائياً.
+
+FR-012 Expenses
+
+تسجيل:
+
+المبلغ
+السبب
+الفئة
+FR-013 Cashbox
+
+لكل عيادة خزنة مستقلة.
+
+FR-014 Inventory
+
+يدعم:
+
+Manual Deduction
+Automatic Deduction
+FR-015 Attendance
+
+يدعم:
+
+Check In
+Check Out
+FR-016 Payroll
+
+يحسب:
+
+Salary
++
+Commission
+=
+Final Salary
+FR-017 Reports
+
+يدعم:
+
+PDF Export
+Filtering
+FR-018 Audit Logs
+
+تسجيل:
+
+User
+Action
+Timestamp
+Non Functional Requirements
+Security
+JWT Authentication
+Password Hashing
+Role Based Access Control
+Performance
+تحميل الصفحة أقل من 3 ثواني
+دعم 10,000+ مريض لكل عيادة
+Availability
+
+99% Uptime
+
+Scalability
+
+دعم إضافة:
+
+Online Booking
+WhatsApp Integration
+Subscription Plans
+
+مستقبلاً.
