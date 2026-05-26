@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Stethoscope, Mail, Lock, Loader2, AlertCircle, ChevronDown, ChevronUp, Heart, CalendarDays, SmilePlus, BarChart3, Shield, CalendarPlus } from 'lucide-react'
+import { Stethoscope, Mail, Lock, Loader2, AlertCircle, Heart, CalendarDays, SmilePlus, BarChart3, Shield, CalendarPlus } from 'lucide-react'
 
 const featureKeys = [
   {
@@ -50,7 +50,6 @@ export function LoginForm() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [rememberMe, setRememberMe] = useState(false)
-  const [showDemo, setShowDemo] = useState(false)
   const loginMutation = useLogin()
   const { t, dir } = useLanguageStore()
 
@@ -285,43 +284,7 @@ export function LoginForm() {
                 </Button>
               </div>
 
-              {/* Demo credentials - collapsible */}
-              <div className="mt-6">
-                <button
-                  type="button"
-                  className="flex items-center justify-between w-full text-xs text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 transition-colors"
-                  onClick={() => setShowDemo(!showDemo)}
-                >
-                  <span className="font-medium">{t('login.demoAccounts')}</span>
-                  {showDemo ? (
-                    <ChevronUp className="w-3.5 h-3.5" />
-                  ) : (
-                    <ChevronDown className="w-3.5 h-3.5" />
-                  )}
-                </button>
-                {showDemo && (
-                  <div className="mt-3 p-3 bg-gray-50/80 dark:bg-gray-800/50 backdrop-blur-sm rounded-lg border text-xs space-y-1.5 animate-fade-in-up">
-                    {[
-                      { role: t('roles.superAdmin'), email: 'admin@dcms.com', pass: 'admin123', color: 'hover:bg-emerald-50 dark:hover:bg-emerald-900/20', dot: 'bg-emerald-500' },
-                      { role: t('roles.doctor'), email: 'doctor@dcms.com', pass: 'doctor123', color: 'hover:bg-teal-50 dark:hover:bg-teal-900/20', dot: 'bg-teal-500' },
-                      { role: t('roles.employee'), email: 'receptionist@dcms.com', pass: 'employee123', color: 'hover:bg-cyan-50 dark:hover:bg-cyan-900/20', dot: 'bg-cyan-500' },
-                    ].map((demo) => (
-                      <button
-                        key={demo.email}
-                        type="button"
-                        className={`flex items-center justify-between w-full px-2 py-1.5 rounded-md text-gray-600 dark:text-gray-400 ${demo.color} transition-colors cursor-pointer`}
-                        onClick={() => { setEmail(demo.email); setPassword(demo.pass) }}
-                      >
-                        <span className="flex items-center gap-1.5">
-                          <span className={`w-1.5 h-1.5 rounded-full ${demo.dot}`} />
-                          {demo.role}
-                        </span>
-                        <span dir="ltr" className="font-mono text-[11px]">{demo.email}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
+              {/* Demo credentials - hidden from UI, accounts still exist in database */}
             </CardContent>
           </Card>
 
