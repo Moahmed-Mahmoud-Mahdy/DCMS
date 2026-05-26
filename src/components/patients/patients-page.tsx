@@ -855,9 +855,12 @@ function PatientFormDialog({
     allergies: '',
   })
 
-  // Update form when patient changes
-  const prevPatient = useState(patient)[0]
-  if (patient !== prevPatient) {
+  // Update form when patient changes or dialog opens
+  const [prevPatient, setPrevPatient] = useState(patient)
+  const [prevOpen, setPrevOpen] = useState(open)
+  if (patient !== prevPatient || (open && !prevOpen)) {
+    setPrevPatient(patient)
+    setPrevOpen(open)
     if (patient) {
       setForm({
         name: patient.name || '',
@@ -873,6 +876,9 @@ function PatientFormDialog({
     } else {
       setForm({ name: '', phone: '', phone2: '', email: '', dateOfBirth: '', gender: '', address: '', medicalNotes: '', allergies: '' })
     }
+  }
+  if (!open && prevOpen) {
+    setPrevOpen(false)
   }
 
   const handleSubmit = (e: React.FormEvent) => {

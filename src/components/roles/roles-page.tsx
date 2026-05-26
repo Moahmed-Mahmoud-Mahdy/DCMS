@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect, Fragment } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@/stores/auth-store'
 import { Card, CardContent } from '@/components/ui/card'
@@ -199,7 +199,10 @@ export function RolesPage() {
       queryClient.invalidateQueries({ queryKey: ['roles'] })
       setShowForm(false)
       setEditingRole(null)
-      toast({ title: 'تم إنشاء الدور بنجاح' })
+      toast({ 
+        title: 'تم إنشاء الدور بنجاح ✅',
+        description: 'تم حفظ الدور والصلاحيات المحددة'
+      })
     },
     onError: (err) => {
       toast({ title: 'خطأ', description: err.message, variant: 'destructive' })
@@ -226,7 +229,10 @@ export function RolesPage() {
       queryClient.invalidateQueries({ queryKey: ['roles'] })
       setShowForm(false)
       setEditingRole(null)
-      toast({ title: 'تم تحديث الدور بنجاح' })
+      toast({ 
+        title: 'تم تحديث الدور بنجاح ✅',
+        description: 'تم حفظ التعديلات على الدور والصلاحيات'
+      })
     },
     onError: (err) => {
       toast({ title: 'خطأ', description: err.message, variant: 'destructive' })
@@ -588,7 +594,7 @@ function RoleCompareDialog({
                 {permissionGroups.map((group) => {
                   const GroupIcon = group.icon
                   return (
-                    <>
+                    <Fragment key={group.name}>
                       {/* Group header row */}
                       <TableRow key={`group-${group.name}`} className="bg-muted/30">
                         <TableCell className="sticky right-0 bg-muted/30 font-semibold" colSpan={1}>
@@ -629,7 +635,7 @@ function RoleCompareDialog({
                           })}
                         </TableRow>
                       ))}
-                    </>
+                    </Fragment>
                   )
                 })}
               </TableBody>
@@ -665,8 +671,7 @@ function RoleFormDialog({
   const [selectedPermissions, setSelectedPermissions] = useState<string[]>([])
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({})
 
-  const prevRole = useState(role)[0]
-  if (role !== prevRole) {
+  useEffect(() => {
     if (role) {
       setName(role.name || '')
       setDescription(role.description || '')
@@ -678,9 +683,8 @@ function RoleFormDialog({
       setDescription('')
       setSelectedPermissions([])
     }
-    // Reset expanded groups
     setExpandedGroups({})
-  }
+  }, [role, open])
 
   const togglePermission = (perm: string) => {
     setSelectedPermissions((prev) =>

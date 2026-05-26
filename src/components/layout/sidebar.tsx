@@ -237,13 +237,15 @@ export function Sidebar({ isOpen, onClose, isCollapsed, onToggleCollapse }: Side
           // Desktop: transition width for collapse/expand
           'transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]',
           // Width based on collapsed state
-          isCollapsed ? 'lg:w-[72px]' : 'lg:w-72',
+          isCollapsed ? 'lg:w-[78px]' : 'lg:w-72',
           // Mobile behavior
           isOpen
             ? 'w-72 translate-x-0'
             : 'w-72 translate-x-full lg:translate-x-0',
           // Desktop always visible
           'lg:static lg:z-auto',
+          // Visual separation when collapsed
+          isCollapsed && 'lg:border-l lg:border-emerald-700/30 lg:dark:border-gray-700/40 lg:shadow-[-4px_0_16px_-4px] lg:shadow-emerald-950/30 lg:dark:shadow-black/30',
         )}
         style={{
           transform: swipeOffset > 0 ? `translateX(${swipeOffset}px)` : undefined,
@@ -311,7 +313,7 @@ export function Sidebar({ isOpen, onClose, isCollapsed, onToggleCollapse }: Side
                     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))
                     onClose()
                   }}
-                  className="w-10 h-10 rounded-lg bg-emerald-800/30 dark:bg-gray-800/40 text-emerald-300/70 hover:bg-emerald-800/50 hover:text-emerald-200 transition-colors flex items-center justify-center"
+                  className="w-10 h-10 rounded-lg bg-emerald-800/30 dark:bg-gray-800/40 text-emerald-300/70 hover:bg-emerald-600/20 hover:text-emerald-200 transition-colors flex items-center justify-center"
                 >
                   <Search className="w-4 h-4" />
                 </button>
@@ -324,7 +326,7 @@ export function Sidebar({ isOpen, onClose, isCollapsed, onToggleCollapse }: Side
               <TooltipTrigger asChild>
                 <button
                   onClick={onToggleCollapse}
-                  className="w-10 h-10 rounded-lg text-emerald-400/60 hover:bg-emerald-800/30 hover:text-emerald-300 transition-colors flex items-center justify-center"
+                  className="w-10 h-10 rounded-lg text-emerald-400/60 hover:bg-emerald-600/20 hover:text-emerald-300 transition-colors flex items-center justify-center animate-[pulse-glow_2s_ease-in-out_infinite]"
                 >
                   <PanelLeftOpen className="w-4 h-4" />
                 </button>
@@ -358,8 +360,8 @@ export function Sidebar({ isOpen, onClose, isCollapsed, onToggleCollapse }: Side
                   </button>
                 ) : (
                   // Collapsed: group separator
-                  <div className="flex items-center justify-center py-2">
-                    <div className="w-6 h-px bg-emerald-700/40 dark:bg-gray-700/40" />
+                  <div className="flex items-center justify-center py-2 px-3">
+                    <div className="w-8 h-[2px] rounded-full bg-emerald-600/30 dark:bg-emerald-500/20" />
                   </div>
                 )}
 
@@ -382,7 +384,7 @@ export function Sidebar({ isOpen, onClose, isCollapsed, onToggleCollapse }: Side
                                   'w-full relative flex items-center justify-center p-2.5 rounded-lg text-sm transition-all duration-200 group',
                                   isActive
                                     ? 'bg-emerald-500/20 text-white font-semibold'
-                                    : 'text-emerald-200/80 hover:bg-emerald-800/40 hover:text-white'
+                                    : 'text-emerald-200/80 hover:bg-emerald-600/20 hover:text-white'
                                 )}
                               >
                                 {isActive && (
