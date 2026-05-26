@@ -332,16 +332,16 @@ export function RolesPage() {
         /* ── Better Empty State ─────────────────────────────────────── */
         <Card className="border-dashed border-2">
           <CardContent className="py-16 text-center">
-            <div className="w-20 h-20 rounded-full bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center mx-auto mb-4">
+            <div className="w-20 h-20 rounded-full bg-gradient-to-br from-emerald-100 to-teal-50 dark:from-emerald-900/30 dark:to-teal-900/20 flex items-center justify-center mx-auto mb-4">
               <Shield className="w-10 h-10 text-emerald-500 dark:text-emerald-400" />
             </div>
             <p className="text-lg font-medium text-muted-foreground">
               {searchQuery ? 'لا توجد أدوار تطابق البحث' : 'لا توجد أدوار'}
             </p>
-            <p className="text-sm text-muted-foreground/70 mt-1">
+            <p className="text-sm text-muted-foreground/70 mt-1 max-w-sm mx-auto">
               {searchQuery
-                ? 'جرب تغيير كلمات البحث'
-                : 'أضف أدوارًا مخصصة لتحكم أفضل في الصلاحيات'}
+                ? 'جرب تغيير كلمات البحث للعثور على الدور المطلوب'
+                : 'أضف أدوارًا مخصصة لتحكم أفضل في صلاحيات الموظفين والوصول إلى الوحدات'}
             </p>
             {!searchQuery && (
               <Button

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
 import { useNavigationStore, type Page } from '@/stores/navigation-store'
 import { useAuthStore } from '@/stores/auth-store'
 import { useLogout } from '@/hooks/use-auth'
@@ -17,6 +17,8 @@ import {
   Building2,
   Moon,
   Sun,
+  Check,
+  ArrowLeft,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -36,6 +38,11 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover'
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -71,6 +78,31 @@ const pageTitles: Record<Page, string> = {
   doctors: 'إدارة الأطباء',
 }
 
+// ── Time-ago formatter (Arabic) ──────────────────────────────────────
+function timeAgo(dateStr: string): string {
+  const now = Date.now()
+  const then = new Date(dateStr).getTime()
+  const diff = Math.max(0, now - then)
+  const seconds = Math.floor(diff / 1000)
+  const minutes = Math.floor(seconds / 60)
+  const hours = Math.floor(minutes / 60)
+  const days = Math.floor(hours / 24)
+
+  if (seconds < 60) return 'الآن'
+  if (minutes < 60) return `منذ ${minutes} د`
+  if (hours < 24) return `منذ ${hours} س`
+  if (days < 7) return `منذ ${days} ي`
+  return new Date(dateStr).toLocaleDateString('ar-SA')
+}
+
+// ── Notification type color ──────────────────────────────────────────
+const notifDotColor: Record<string, string> = {
+  APPOINTMENT: 'bg-sky-500',
+  INVENTORY: 'bg-amber-500',
+  PAYMENT: 'bg-emerald-500',
+  SYSTEM: 'bg-slate-400',
+}
+
 interface HeaderProps {
   onMenuToggle: () => void
 }
@@ -83,6 +115,7 @@ export function Header({ onMenuToggle }: HeaderProps) {
   const { theme, setTheme } = useTheme()
   const [scrolled, setScrolled] = useState(false)
   const { open: searchOpen, setOpen: setSearchOpen } = useGlobalSearchShortcut()
+  const [notifOpen, setNotifOpen] = useState(false)
 
   const roleLabel =
     user?.role === 'SUPER_ADMIN'
@@ -129,7 +162,7 @@ export function Header({ onMenuToggle }: HeaderProps) {
       ? doctorClinics
       : (fetchedClinics || [])
 
-  // Fetch unread notification count
+  // ── Fetch unread notification count with polling ──────────────────
   const { data: notifCount } = useQuery({
     queryKey: ['notification-count', currentClinicId],
     queryFn: async () => {
@@ -143,6 +176,38 @@ export function Header({ onMenuToggle }: HeaderProps) {
     },
     enabled: !!token && !!currentClinicId,
     refetchInterval: 30000,
+  })
+
+  // ── Fetch recent unread notifications for popover ─────────────────
+  const { data: recentNotifs } = useQuery({
+    queryKey: ['notifications-recent', currentClinicId],
+    queryFn: async () => {
+      if (!currentClinicId) return []
+      const res = await fetch(`/api/notifications?clinicId=${currentClinicId}&unreadOnly=true&limit=5`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) return []
+      return res.json() as Promise<Array<{ id: string; title: string; message: string; type: string; createdAt: string; isRead: boolean }>>
+    },
+    enabled: !!token && !!currentClinicId && notifOpen,
+    refetchInterval: 30000,
+  })
+
+  // ── Mark single notification as read ──────────────────────────────
+  const markReadMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/notifications/${id}/read`, {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) throw new Error('Failed')
+      return res.json()
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['notification-count'] })
+      queryClient.invalidateQueries({ queryKey: ['notifications-recent'] })
+      queryClient.invalidateQueries({ queryKey: ['notifications'] })
+    },
   })
 
   const handleClinicChange = (clinicId: string) => {
@@ -258,20 +323,98 @@ export function Header({ onMenuToggle }: HeaderProps) {
         <span className="sr-only">تبديل المظهر</span>
       </Button>
 
-      {/* Notifications - touch-friendly on mobile */}
-      <Button
-        variant="ghost"
-        size="icon"
-        className="relative h-11 w-11 sm:h-9 sm:w-9 shrink-0"
-        onClick={() => navigate('notifications')}
-      >
-        <Bell className={`w-5 h-5 ${notifCount && notifCount > 0 ? 'animate-[ring_0.6s_ease-in-out]' : ''}`} />
-        {notifCount && notifCount > 0 ? (
-          <Badge className="absolute -top-1 -left-1 h-5 min-w-[20px] rounded-full p-0 flex items-center justify-center text-[10px] bg-red-500 text-white border-0 animate-pulse">
-            {notifCount > 9 ? '9+' : notifCount}
-          </Badge>
-        ) : null}
-      </Button>
+      {/* ── Notification Bell with Popover ──────────────────────────── */}
+      <Popover open={notifOpen} onOpenChange={setNotifOpen}>
+        <PopoverTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="relative h-11 w-11 sm:h-9 sm:w-9 shrink-0"
+          >
+            <Bell className={`w-5 h-5 transition-transform ${(notifCount && notifCount > 0) ? 'animate-pulse' : ''}`} />
+            {notifCount && notifCount > 0 ? (
+              <Badge className="absolute -top-1 -left-1 h-5 min-w-[20px] rounded-full p-0 flex items-center justify-center text-[10px] bg-red-500 text-white border-0">
+                {notifCount > 9 ? '9+' : notifCount}
+              </Badge>
+            ) : null}
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent
+          align="end"
+          sideOffset={8}
+          className="w-80 p-0 overflow-hidden"
+          dir="rtl"
+        >
+          {/* Header */}
+          <div className="flex items-center justify-between p-3 border-b bg-gradient-to-l from-emerald-50 to-teal-50 dark:from-emerald-950/40 dark:to-teal-950/40">
+            <div className="flex items-center gap-2">
+              <Bell className="w-4 h-4 text-emerald-600" />
+              <h3 className="font-semibold text-sm">الإشعارات</h3>
+            </div>
+            {notifCount && notifCount > 0 && (
+              <Badge variant="secondary" className="text-[10px] bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
+                {notifCount} غير مقروء
+              </Badge>
+            )}
+          </div>
+
+          {/* Recent notifications list */}
+          <div className="max-h-72 overflow-y-auto custom-scrollbar">
+            {!recentNotifs || recentNotifs.length === 0 ? (
+              <div className="py-8 text-center">
+                <Bell className="w-10 h-10 mx-auto text-muted-foreground/30" />
+                <p className="text-sm text-muted-foreground mt-2">لا توجد إشعارات جديدة</p>
+              </div>
+            ) : (
+              <div className="divide-y">
+                {recentNotifs.map((notif) => (
+                  <div
+                    key={notif.id}
+                    className="flex items-start gap-2.5 p-3 hover:bg-muted/50 transition-colors"
+                  >
+                    {/* Type dot */}
+                    <span className={`w-2 h-2 rounded-full mt-2 shrink-0 ${notifDotColor[notif.type] || 'bg-slate-400'}`} />
+                    {/* Content */}
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium leading-tight truncate">{notif.title}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{notif.message}</p>
+                      <p className="text-[10px] text-muted-foreground/70 mt-1">{timeAgo(notif.createdAt)}</p>
+                    </div>
+                    {/* Mark as read button */}
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-6 w-6 shrink-0 text-muted-foreground hover:text-emerald-600"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        markReadMutation.mutate(notif.id)
+                      }}
+                      title="تحديد كمقروء"
+                    >
+                      <Check className="w-3 h-3" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Footer - View All link */}
+          <div className="border-t">
+            <Button
+              variant="ghost"
+              className="w-full justify-center gap-1.5 text-sm text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-300 h-10 rounded-none"
+              onClick={() => {
+                setNotifOpen(false)
+                navigate('notifications')
+              }}
+            >
+              عرض الكل
+              <ArrowLeft className="w-3.5 h-3.5" />
+            </Button>
+          </div>
+        </PopoverContent>
+      </Popover>
 
       {/* User dropdown - touch-friendly on mobile */}
       <DropdownMenu dir="rtl">

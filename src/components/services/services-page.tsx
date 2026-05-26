@@ -430,7 +430,8 @@ export function ServicesPage() {
                   {filteredServices.map((service: any, index: number) => (
                     <TableRow
                       key={service.id}
-                      className={`hover:bg-emerald-50/50 dark:hover:bg-emerald-900/10 transition-colors ${index % 2 === 1 ? 'bg-muted/30' : ''}`}
+                      className={`hover:bg-emerald-50/50 dark:hover:bg-emerald-900/10 transition-colors ${index % 2 === 1 ? 'bg-muted/30' : ''} animate-row-in`}
+                      style={{ '--row-index': index } as React.CSSProperties}
                     >
                       <TableCell>
                         <div className="flex items-center gap-2">

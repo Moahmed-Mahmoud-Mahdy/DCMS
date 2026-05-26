@@ -470,12 +470,13 @@ export function AppointmentsPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {appointments.map((apt: any) => {
+                {appointments.map((apt: any, index: number) => {
                   const status = statusLabels[apt.status] || statusLabels.PENDING
                   return (
                     <TableRow
                       key={apt.id}
-                      className={`transition-colors hover:bg-muted/60 ${status.rowBg}`}
+                      className={`transition-colors hover:bg-muted/60 ${status.rowBg} animate-row-in`}
+                      style={{ '--row-index': index } as React.CSSProperties}
                     >
                       <TableCell>
                         <div className="flex items-center gap-2.5">

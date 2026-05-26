@@ -936,7 +936,7 @@ function StatCard({
 }) {
   return (
     <Card
-      className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-0.5 hover:scale-[1.02] overflow-hidden border-0"
+      className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-0.5 hover:scale-[1.01] overflow-hidden border-0"
       onClick={onClick}
     >
       <CardContent className="p-0">
@@ -976,7 +976,7 @@ function MiniStatCard({
   subtitle: string
 }) {
   return (
-    <Card className="border-0 shadow-sm hover:shadow-md transition-all duration-300">
+    <Card className="border-0 shadow-sm hover:shadow-md transition-all duration-300 hover:scale-[1.01]">
       <CardContent className="p-4">
         <div className="flex items-center gap-3">
           <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${iconBg}`}>
@@ -1012,7 +1012,7 @@ function QuickActionCard({
 }) {
   return (
     <Card
-      className={`cursor-pointer transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md hover:scale-[1.02] bg-gradient-to-r ${gradient} border-0`}
+      className={`cursor-pointer card-hover-lift transition-all duration-300 hover:shadow-md bg-gradient-to-r ${gradient} border-0`}
       onClick={onClick}
     >
       <CardContent className="p-4 flex items-center gap-3">

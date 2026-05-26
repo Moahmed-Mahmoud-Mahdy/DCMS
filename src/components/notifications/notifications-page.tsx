@@ -1,12 +1,13 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@/stores/auth-store'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import {
   Bell,
@@ -19,6 +20,9 @@ import {
   BellRing,
   Mail,
   MailOpen,
+  Trash2,
+  ListChecks,
+  X,
 } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
 
@@ -106,7 +110,11 @@ export function NotificationsPage() {
   const { token, currentClinicId } = useAuthStore()
   const queryClient = useQueryClient()
   const [activeTab, setActiveTab] = useState('all')
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [hasNewNotif, setHasNewNotif] = useState(false)
+  const [prevCount, setPrevCount] = useState(0)
 
+  // ── Query with polling (every 30s) ────────────────────────────────
   const { data: notifications, isLoading } = useQuery({
     queryKey: ['notifications', currentClinicId],
     queryFn: async () => {
@@ -117,7 +125,24 @@ export function NotificationsPage() {
       return res.json() as Promise<any[]>
     },
     enabled: !!currentClinicId,
+    refetchInterval: 30000, // Poll every 30 seconds
   })
+
+  // ── Detect new notifications ──────────────────────────────────────
+  const currentCount = notifications?.length ?? 0
+  useEffect(() => {
+    if (prevCount > 0 && currentCount > prevCount) {
+      const t1 = setTimeout(() => setHasNewNotif(true), 0)
+      const t2 = setTimeout(() => setHasNewNotif(false), 5000)
+      return () => { clearTimeout(t1); clearTimeout(t2) }
+    }
+    if (currentCount !== prevCount) {
+      const t = setTimeout(() => setPrevCount(currentCount), 0)
+      return () => clearTimeout(t)
+    }
+  }, [currentCount, prevCount])
+
+  const dismissNewIndicator = () => setHasNewNotif(false)
 
   const markReadMutation = useMutation({
     mutationFn: async (id: string) => {
@@ -130,6 +155,7 @@ export function NotificationsPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['notifications'] })
+      queryClient.invalidateQueries({ queryKey: ['notification-count'] })
     },
   })
 
@@ -148,7 +174,30 @@ export function NotificationsPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['notifications'] })
+      queryClient.invalidateQueries({ queryKey: ['notification-count'] })
       toast({ title: 'تم تحديد الكل كمقروء' })
+    },
+  })
+
+  // ── Bulk delete mutation ──────────────────────────────────────────
+  const bulkDeleteMutation = useMutation({
+    mutationFn: async (ids: string[]) => {
+      const res = await fetch('/api/notifications', {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ ids, clinicId: currentClinicId }),
+      })
+      if (!res.ok) throw new Error('Failed')
+      return res.json()
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['notifications'] })
+      queryClient.invalidateQueries({ queryKey: ['notification-count'] })
+      setSelectedIds(new Set())
+      toast({ title: `تم حذف ${data.deleted} إشعار` })
     },
   })
 
@@ -180,23 +229,62 @@ export function NotificationsPage() {
     }
   }, [notifications, activeTab])
 
+  // ── Selection helpers ──────────────────────────────────────────────
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  const selectAll = () => {
+    const allIds = filteredNotifications.map((n: any) => n.id)
+    setSelectedIds(new Set(allIds))
+  }
+
+  const clearSelection = () => {
+    setSelectedIds(new Set())
+  }
+
+  const allSelected = filteredNotifications.length > 0 && filteredNotifications.every((n: any) => selectedIds.has(n.id))
+
   return (
     <div className="space-y-6" dir="rtl">
+      {/* ── New Notifications Indicator ────────────────────────────── */}
+      {hasNewNotif && (
+        <div
+          className="fixed top-20 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-emerald-600 text-white px-4 py-2 rounded-full shadow-lg animate-bounce cursor-pointer"
+          onClick={dismissNewIndicator}
+        >
+          <span className="w-2.5 h-2.5 rounded-full bg-green-300 animate-pulse" />
+          <span className="text-sm font-medium">إشعارات جديدة</span>
+          <X className="w-3.5 h-3.5 mr-1 opacity-70" />
+        </div>
+      )}
+
       {/* ── Header ─────────────────────────────────────────────────── */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-2">
         <h2 className="text-2xl font-bold flex items-center gap-2">
           <BellRing className="w-6 h-6 text-emerald-600" />
           الإشعارات
+          {/* Green dot indicator when new notifications detected */}
+          {hasNewNotif && (
+            <span className="w-3 h-3 rounded-full bg-green-500 animate-pulse" />
+          )}
         </h2>
-        <Button
-          variant="outline"
-          onClick={() => markAllReadMutation.mutate()}
-          disabled={markAllReadMutation.isPending || stats.unread === 0}
-          className="gap-2"
-        >
-          <CheckCheck className="w-4 h-4" />
-          تحديد الكل كمقروء
-        </Button>
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button
+            variant="outline"
+            onClick={() => markAllReadMutation.mutate()}
+            disabled={markAllReadMutation.isPending || stats.unread === 0}
+            className="gap-2"
+          >
+            <CheckCheck className="w-4 h-4" />
+            تحديد الكل كمقروء
+          </Button>
+        </div>
       </div>
 
       {/* ── Summary Stats ──────────────────────────────────────────── */}
@@ -255,6 +343,55 @@ export function NotificationsPage() {
         </TabsList>
 
         <TabsContent value={activeTab} className="mt-4">
+          {/* ── Bulk Action Bar ──────────────────────────────────────── */}
+          {filteredNotifications.length > 0 && (
+            <div className="flex items-center gap-2 mb-3 p-2 rounded-lg bg-muted/50 border">
+              <Checkbox
+                checked={allSelected}
+                onCheckedChange={() => allSelected ? clearSelection() : selectAll()}
+                className="border-emerald-400"
+              />
+              <span className="text-sm text-muted-foreground">
+                {selectedIds.size > 0
+                  ? `تم تحديد ${selectedIds.size} إشعار`
+                  : 'تحديد الكل'
+                }
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={selectAll}
+                className="gap-1.5 text-xs h-8"
+              >
+                <ListChecks className="w-3.5 h-3.5" />
+                تحديد الكل
+              </Button>
+              {selectedIds.size > 0 && (
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => bulkDeleteMutation.mutate(Array.from(selectedIds))}
+                  disabled={bulkDeleteMutation.isPending}
+                  className="gap-1.5 text-xs h-8"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  حذف المحدد ({selectedIds.size})
+                </Button>
+              )}
+              {selectedIds.size > 0 && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={clearSelection}
+                  className="gap-1.5 text-xs h-8"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  إلغاء التحديد
+                </Button>
+              )}
+            </div>
+          )}
+
           {/* ── Loading ─────────────────────────────────────────────── */}
           {isLoading ? (
             <div className="space-y-3">
@@ -264,23 +401,34 @@ export function NotificationsPage() {
             </div>
           ) : !filteredNotifications || filteredNotifications.length === 0 ? (
             /* ── Empty State ──────────────────────────────────────── */
-            <Card className="border-dashed">
+            <Card className="border-dashed border-2">
               <CardContent className="py-16 text-center">
-                <div className="animate-bounce">
-                  <Bell className="w-16 h-16 mx-auto text-muted-foreground/30" />
+                <div className="w-20 h-20 rounded-full bg-gradient-to-br from-emerald-100 to-teal-50 dark:from-emerald-900/30 dark:to-teal-900/20 flex items-center justify-center mx-auto mb-4">
+                  <Bell className="w-10 h-10 text-emerald-500 dark:text-emerald-400" />
                 </div>
                 <p className="mt-4 text-lg font-medium text-muted-foreground">لا توجد إشعارات</p>
-                <p className="text-sm text-muted-foreground/70 mt-1">
-                  {activeTab !== 'all' ? 'لا توجد إشعارات من هذا النوع' : 'ستظهر الإشعارات هنا عند وصولها'}
+                <p className="text-sm text-muted-foreground/70 mt-1 max-w-sm mx-auto">
+                  {activeTab !== 'all' ? 'لا توجد إشعارات من هذا النوع حاليًا، جرب تبديل التبويب' : 'ستظهر الإشعارات هنا عند وصولها، مثل تذكيرات المواعيد وتنبيهات المخزون'}
                 </p>
+                {activeTab !== 'all' && (
+                  <Button
+                    variant="outline"
+                    className="mt-4 gap-2"
+                    onClick={() => setActiveTab('all')}
+                  >
+                    <Bell className="w-4 h-4" />
+                    عرض جميع الإشعارات
+                  </Button>
+                )}
               </CardContent>
             </Card>
           ) : (
             /* ── Notification List ────────────────────────────────── */
-            <div className="space-y-3 max-h-[calc(100vh-28rem)] overflow-y-auto custom-scrollbar">
+            <div className="space-y-3 max-h-[calc(100vh-32rem)] overflow-y-auto custom-scrollbar">
               {filteredNotifications.map((notif: any, index: number) => {
                 const colors = typeColorMap[notif.type] || typeColorMap.SYSTEM
                 const IconComp = typeIconMap[notif.type] || Settings
+                const isSelected = selectedIds.has(notif.id)
                 return (
                   <Card
                     key={notif.id}
@@ -289,10 +437,20 @@ export function NotificationsPage() {
                       hover:shadow-md hover:-translate-y-0.5
                       border-r-4 ${colors.bar}
                       ${!notif.isRead ? `${colors.bg} ${colors.border}` : ''}
+                      ${isSelected ? 'ring-2 ring-emerald-500/50 bg-emerald-50/50 dark:bg-emerald-950/20' : ''}
                     `}
                     style={{ animationDelay: `${index * 50}ms` }}
                   >
                     <CardContent className="p-4 flex items-start gap-3">
+                      {/* Checkbox for bulk selection */}
+                      <div className="flex items-center pt-1">
+                        <Checkbox
+                          checked={isSelected}
+                          onCheckedChange={() => toggleSelect(notif.id)}
+                          className="border-emerald-400"
+                        />
+                      </div>
+
                       {/* Icon */}
                       <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${colors.bg} ${colors.text} transition-transform group-hover:scale-110`}>
                         <IconComp className="w-5 h-5" />

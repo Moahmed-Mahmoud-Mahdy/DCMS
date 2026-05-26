@@ -107,6 +107,7 @@ const navGroups: NavGroup[] = [
     defaultOpen: false,
     items: [
       { label: 'إدارة الأطباء', page: 'doctors', icon: Stethoscope },
+      { label: 'إدارة المستخدمين', page: 'users', icon: Shield },
       { label: 'سجل النشاطات', page: 'audit-logs', icon: ScrollText },
       { label: 'الإعدادات', page: 'settings', icon: Settings, module: 'settings' },
     ],
@@ -175,6 +176,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
   const isItemVisible = (item: NavItem) => {
     if (user?.role === 'SUPER_ADMIN') return true
     if (item.page === 'doctors') return false
+    if (item.page === 'users') return false
     if (user?.role === 'DOCTOR') {
       if (item.page === 'audit-logs') return false
       return true

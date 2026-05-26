@@ -20,6 +20,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { User, Lock, Building2, Mail, Phone, Shield, Clock, Globe, Palette, Bell, Database, Pencil, Activity, CalendarDays, ArrowLeft } from 'lucide-react'
+import { Skeleton } from '@/components/ui/skeleton'
 import { toast } from 'sonner'
 
 function ClinicNameInput({ clinicId }: { clinicId: string }) {
@@ -49,7 +50,7 @@ export function SettingsPage() {
   const [editPhone, setEditPhone] = useState(user?.phone || '')
 
   // Fetch audit logs for activity stats
-  const { data: auditLogs } = useQuery({
+  const { data: auditLogs, isLoading: isAuditLoading } = useQuery({
     queryKey: ['settings-audit-logs', user?.id],
     queryFn: async () => {
       try {
@@ -202,61 +203,71 @@ export function SettingsPage() {
 
       {/* Activity Stats Section */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Card className="shadow-sm">
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 flex items-center justify-center shrink-0">
-              <Clock className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs text-muted-foreground">آخر تسجيل دخول</p>
-              <p className="text-sm font-semibold truncate">
-                {lastLogin
-                  ? new Date(lastLogin.createdAt).toLocaleDateString('ar', {
-                      month: 'short',
-                      day: 'numeric',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })
-                  : 'غير متوفر'}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
+        {isAuditLoading ? (
+          <>
+            <Card className="shadow-sm"><CardContent className="p-4 flex items-center gap-3"><Skeleton className="w-10 h-10 rounded-xl" /><div className="flex-1"><Skeleton className="h-3 w-20 mb-2" /><Skeleton className="h-4 w-28" /></div></CardContent></Card>
+            <Card className="shadow-sm"><CardContent className="p-4 flex items-center gap-3"><Skeleton className="w-10 h-10 rounded-xl" /><div className="flex-1"><Skeleton className="h-3 w-24 mb-2" /><Skeleton className="h-4 w-16" /></div></CardContent></Card>
+            <Card className="shadow-sm"><CardContent className="p-4 flex items-center gap-3"><Skeleton className="w-10 h-10 rounded-xl" /><div className="flex-1"><Skeleton className="h-3 w-20 mb-2" /><Skeleton className="h-4 w-24" /></div></CardContent></Card>
+          </>
+        ) : (
+          <>
+            <Card className="shadow-sm">
+              <CardContent className="p-4 flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 flex items-center justify-center shrink-0">
+                  <Clock className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs text-muted-foreground">آخر تسجيل دخول</p>
+                  <p className="text-sm font-semibold truncate">
+                    {lastLogin
+                      ? new Date(lastLogin.createdAt).toLocaleDateString('ar', {
+                          month: 'short',
+                          day: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })
+                      : 'غير متوفر'}
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
 
-        <Card className="shadow-sm">
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-900/20 flex items-center justify-center shrink-0">
-              <Activity className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs text-muted-foreground">الإجراءات هذا الشهر</p>
-              <p className="text-sm font-semibold">
-                {actionsThisMonth} إجراء
-              </p>
-            </div>
-          </CardContent>
-        </Card>
+            <Card className="shadow-sm">
+              <CardContent className="p-4 flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-900/20 flex items-center justify-center shrink-0">
+                  <Activity className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs text-muted-foreground">الإجراءات هذا الشهر</p>
+                  <p className="text-sm font-semibold">
+                    {actionsThisMonth} إجراء
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
 
-        <Card className="shadow-sm">
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-900/20 flex items-center justify-center shrink-0">
-              <CalendarDays className="w-5 h-5 text-amber-600 dark:text-amber-400" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs text-muted-foreground">مدة الاستخدام</p>
-              <p className="text-sm font-semibold">
-                منذ {daysSinceCreation} {daysSinceCreation === 1 ? 'يوم' : daysSinceCreation === 2 ? 'يومين' : daysSinceCreation <= 10 ? 'أيام' : 'يوم'}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
+            <Card className="shadow-sm">
+              <CardContent className="p-4 flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-900/20 flex items-center justify-center shrink-0">
+                  <CalendarDays className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs text-muted-foreground">مدة الاستخدام</p>
+                  <p className="text-sm font-semibold">
+                    منذ {daysSinceCreation} {daysSinceCreation === 1 ? 'يوم' : daysSinceCreation === 2 ? 'يومين' : daysSinceCreation <= 10 ? 'أيام' : 'يوم'}
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          </>
+        )}
       </div>
 
       {/* Quick Settings Grid - Enhanced */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {/* Security */}
         <Card
-          className="hover:shadow-lg transition-all duration-300 cursor-pointer group border-l-4 border-l-red-500 dark:border-l-red-400 hover:scale-[1.02]"
+          className="card-hover-lift cursor-pointer group border-l-4 border-l-red-500 dark:border-l-red-400"
           onClick={() => navigate('change-password')}
         >
           <CardContent className="p-5 flex items-start gap-4">
@@ -273,7 +284,7 @@ export function SettingsPage() {
 
         {/* Notifications */}
         <Card
-          className="hover:shadow-lg transition-all duration-300 cursor-pointer group border-l-4 border-l-amber-500 dark:border-l-amber-400 hover:scale-[1.02]"
+          className="card-hover-lift cursor-pointer group border-l-4 border-l-amber-500 dark:border-l-amber-400"
           onClick={() => navigate('notifications')}
         >
           <CardContent className="p-5 flex items-start gap-4">
@@ -289,7 +300,7 @@ export function SettingsPage() {
         </Card>
 
         {/* Appearance */}
-        <Card className="hover:shadow-lg transition-all duration-300 group border-l-4 border-l-purple-500 dark:border-l-purple-400 hover:scale-[1.02]">
+        <Card className="card-hover-lift group border-l-4 border-l-purple-500 dark:border-l-purple-400">
           <CardContent className="p-5 flex items-start gap-4">
             <div className="w-12 h-12 rounded-xl bg-purple-50 dark:bg-purple-900/20 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
               <Palette className="w-6 h-6 text-purple-600 dark:text-purple-400" />
@@ -303,7 +314,7 @@ export function SettingsPage() {
         </Card>
 
         {/* System Info */}
-        <Card className="hover:shadow-lg transition-all duration-300 group border-l-4 border-l-sky-500 dark:border-l-sky-400 hover:scale-[1.02]">
+        <Card className="card-hover-lift group border-l-4 border-l-sky-500 dark:border-l-sky-400">
           <CardContent className="p-5 flex items-start gap-4">
             <div className="w-12 h-12 rounded-xl bg-sky-50 dark:bg-sky-900/20 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
               <Database className="w-6 h-6 text-sky-600 dark:text-sky-400" />

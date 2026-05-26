@@ -282,10 +282,28 @@ export function InventoryPage() {
       ) : isLoading ? (
         <div className="space-y-3">{[1, 2, 3].map((i) => <Skeleton key={i} className="h-14" />)}</div>
       ) : filteredItems.length === 0 ? (
-        <Card className="border-dashed">
-          <CardContent className="py-12 text-center text-muted-foreground">
-            <Package className="w-12 h-12 mx-auto mb-3 opacity-30" />
-            <p>لا توجد عناصر</p>
+        <Card className="border-dashed border-2">
+          <CardContent className="py-16 text-center">
+            <div className="w-20 h-20 rounded-full bg-gradient-to-br from-emerald-100 to-teal-50 dark:from-emerald-900/30 dark:to-teal-900/20 flex items-center justify-center mx-auto mb-4">
+              <Package className="w-10 h-10 text-emerald-500 dark:text-emerald-400" />
+            </div>
+            <p className="text-lg font-medium text-muted-foreground">
+              {search ? 'لا توجد نتائج' : 'لا توجد عناصر'}
+            </p>
+            <p className="text-sm text-muted-foreground/70 mt-1 max-w-sm mx-auto">
+              {search
+                ? `لم يتم العثور على عناصر مطابقة لـ "${search}"`
+                : 'أضف عناصر المخزون لتتبع الكميات والمستلزمات الطبية'}
+            </p>
+            {!search && (
+              <Button
+                className="mt-4 bg-emerald-600 hover:bg-emerald-700"
+                onClick={() => { setEditingItem(null); setShowForm(true) }}
+              >
+                <Plus className="w-4 h-4 ml-1" />
+                إضافة أول عنصر
+              </Button>
+            )}
           </CardContent>
         </Card>
       ) : (

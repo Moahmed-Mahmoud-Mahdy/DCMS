@@ -23,6 +23,7 @@ import { AttendancePage } from '@/components/attendance/attendance-page'
 import { PayrollPage } from '@/components/payroll/payroll-page'
 import { ChangePasswordForm } from '@/components/auth/change-password-form'
 import { DoctorsPage } from '@/components/admin/doctors-page'
+import { UsersPage } from '@/components/admin/users-page'
 
 export function AppLayout() {
   const currentPage = useNavigationStore((s) => s.currentPage)
@@ -70,6 +71,8 @@ export function AppLayout() {
         return <ChangePasswordForm />
       case 'doctors':
         return <DoctorsPage />
+      case 'users':
+        return <UsersPage />
       default:
         return <DashboardPage />
     }

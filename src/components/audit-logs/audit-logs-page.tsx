@@ -344,17 +344,27 @@ export function AuditLogsPage() {
         <div className="space-y-3">{[1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-14" />)}</div>
       ) : filteredLogs.length === 0 ? (
         /* ── Better Empty State ─────────────────────────────────────── */
-        <Card className="border-dashed">
+        <Card className="border-dashed border-2">
           <CardContent className="py-16 text-center">
-            <div className="w-20 h-20 rounded-full bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center mx-auto mb-4">
+            <div className="w-20 h-20 rounded-full bg-gradient-to-br from-emerald-100 to-teal-50 dark:from-emerald-900/30 dark:to-teal-900/20 flex items-center justify-center mx-auto mb-4">
               <ScrollText className="w-10 h-10 text-emerald-500 dark:text-emerald-400" />
             </div>
             <p className="text-lg font-medium text-muted-foreground">لا توجد سجلات</p>
-            <p className="text-sm text-muted-foreground/70 mt-1">
+            <p className="text-sm text-muted-foreground/70 mt-1 max-w-sm mx-auto">
               {search || dateFrom || dateTo || actionFilter !== 'all' || moduleFilter !== 'all'
-                ? 'لا توجد سجلات تطابق معايير البحث'
-                : 'ستظهر سجلات النشاطات هنا عند استخدام النظام'}
+                ? 'لا توجد سجلات تطابق معايير البحث الحالية'
+                : 'ستظهر سجلات النشاطات هنا عند استخدام النظام، مثل تسجيل الدخول وإضافة البيانات'}
             </p>
+            {(search || dateFrom || dateTo || actionFilter !== 'all' || moduleFilter !== 'all') && (
+              <Button
+                variant="outline"
+                className="mt-4 gap-2"
+                onClick={() => { setSearch(''); setDateFrom(''); setDateTo(''); setActionFilter('all'); setModuleFilter('all'); setCurrentPage(1) }}
+              >
+                <ScrollText className="w-4 h-4" />
+                مسح جميع الفلاتر
+              </Button>
+            )}
           </CardContent>
         </Card>
       ) : (

@@ -1,6 +1,6 @@
 # DCMS - Dental Clinic Management System - Worklog
 
-## Project Status: PHASE 7 COMPLETE - Major Styling & Feature Enhancement Round
+## Project Status: PHASE 8 COMPLETE - Notifications, Data Seeding, User Management
 
 ### Overview
 A comprehensive web-based Dental Clinic Management System (DCMS) built with Next.js 16, TypeScript, Tailwind CSS 4, shadcn/ui, and Prisma (SQLite). Arabic RTL, role-based access control, multi-clinic management, dental tooth chart, global search, and comprehensive UI enhancements.
@@ -1185,3 +1185,250 @@ Stage Summary:
 6. **Performance optimization** — lazy loading for heavy pages, code splitting
 7. **Data seeding** for demo roles and permissions
 8. **Advanced search** — filters and sorting on all table views
+
+---
+
+Task ID: 8-b
+Agent: User Management & Styling Enhancement Agent
+Task: Add User Management Page and Enhance Styling
+
+Work Log:
+
+### Part 1: User Management Page for SUPER_ADMIN
+
+- **Created Users List API** (`src/app/api/users/route.ts`):
+  - GET endpoint returning all users with employee/doctor relations and clinic names
+  - SUPER_ADMIN only access, returns users ordered by createdAt desc
+  - Includes clinic info (employee.clinic.name) and doctor clinics array
+
+- **Created User Update API** (`src/app/api/users/[id]/route.ts`):
+  - PUT endpoint for updating user name, phone, role, isActive, password
+  - DELETE endpoint for deleting users (not self)
+  - SUPER_ADMIN only access
+  - Creates audit logs for UPDATE and DELETE actions
+  - Handles role changes with validation (SUPER_ADMIN, DOCTOR, EMPLOYEE)
+
+- **Created Users Page** (`src/components/admin/users-page.tsx`):
+  - **User List Table**: Shows all users with avatar (first letter, gradient based on role), name, email, phone, role badge, status badge, clinic name, last login date, actions
+  - **4 Gradient Stat Cards**: إجمالي المستخدمين (emerald), مدراء (purple), أطباء (teal), موظفين (sky)
+  - **Search & Filter**: Search by name/email, filter by role (SUPER_ADMIN/DOCTOR/EMPLOYEE) and status (active/inactive)
+  - **Add User Dialog**: Name, Email, Password, Phone, Role selector, Clinic selector (for EMPLOYEE), Specialty/License fields (for DOCTOR)
+  - **Edit User Dialog**: Name, Phone, Role selector, Active toggle with Switch, user info display
+  - **Toggle Active/Inactive**: Quick toggle button on each row
+  - **Gradient Table Header**: emerald/teal gradient background
+  - **Staggered Row Animations**: fadeInUp with index-based delay
+  - **Role-based Avatars**: purple for SUPER_ADMIN, emerald for DOCTOR, sky for EMPLOYEE
+  - **Empty State**: Gradient circle with Users icon, contextual message, CTA button
+  - All text in Arabic, RTL layout, dark mode support
+
+- **Navigation Integration**:
+  - Added 'users' to Page type in `src/stores/navigation-store.ts`
+  - Added "إدارة المستخدمين" nav item in النظام group in `src/components/layout/sidebar.tsx` with Shield icon, visible only to SUPER_ADMIN
+  - Added UsersPage case in `src/components/layout/app-layout.tsx`
+  - Import of UsersPage added to app-layout
+
+### Part 2: Styling Enhancements
+
+- **Skeleton Loaders**:
+  - **Settings page** (`src/components/settings/settings-page.tsx`): Added Skeleton import and loading state for activity stats cards while audit logs are loading. Shows skeleton cards matching the actual card layout (icon + label + value)
+  - Audit Logs page: Already had skeleton loaders ✅
+  - Roles page: Already had skeleton loaders ✅
+
+- **Empty State Illustrations** (improved across 4 pages):
+  - **Notifications**: Changed from `border-dashed` + `animate-bounce` bell to gradient circle background (from-emerald-100 to-teal-50), larger icon, secondary descriptive text about notification types, CTA button "عرض جميع الإشعارات" when filtered
+  - **Audit Logs**: Changed from plain emerald-100 circle to gradient circle (from-emerald-100 to-teal-50), added secondary descriptive text about activity types, CTA button "مسح جميع الفلاتر" when filters active
+  - **Roles**: Changed to gradient circle, enhanced secondary text about role benefits, preserved existing CTA button
+  - **Inventory**: Changed from plain opacity-30 icon to gradient circle, added search-specific message, CTA button "إضافة أول عنصر"
+
+- **Table Row Animations**:
+  - Added `fadeInUpRow` keyframe animation in `src/app/globals.css`
+  - Created `.animate-row-in` CSS class with `animation-delay: calc(var(--row-index) * 50ms)`
+  - Applied to:
+    - **Patients table**: `animate-row-in` with `--row-index` style
+    - **Appointments table**: `animate-row-in` with `--row-index` style
+    - **Services table**: `animate-row-in` with `--row-index` style
+
+- **Card Hover Micro-interactions**:
+  - Updated `.stat-card-hover` CSS class: changed from `scale(1)` to `scale(1.01)`, increased transition to 0.3s
+  - Created `.card-hover-border` CSS class: border-color transition + shadow on hover (for list cards)
+  - Created `.card-hover-lift` CSS class: `translateY(-2px)` + shadow on hover (for action cards)
+  - Applied `card-hover-lift` to:
+    - Dashboard QuickActionCard (replaced inline hover:scale-[1.02])
+    - Dashboard StatCard (changed hover:scale from 1.02 to 1.01)
+    - Dashboard MiniStatCard (added hover:scale-[1.01])
+    - Settings page quick action cards (Security, Notifications, Appearance, System Info)
+
+- Lint passes with zero errors
+- Dev server compiles without issues
+- No runtime errors
+
+Stage Summary:
+- User Management page fully functional with CRUD, search, filter, and role-based UI
+- Skeleton loaders added to Settings page activity stats
+- Empty states enhanced with gradient circles, better text, and CTA buttons
+- Table row animations with staggered delays on Patients, Appointments, Services tables
+- Card hover micro-interactions on stat cards, action cards, and list cards
+- All changes in Arabic RTL with emerald/teal dental theme and dark mode support
+
+---
+Task ID: 8-a
+Agent: Notification Enhancement & Data Seeding Agent
+Task: Enhance notification system with polling, bell badge, popover, bulk actions, and create comprehensive data seeding
+
+Work Log:
+
+### Part 1: Enhanced Notification System
+
+- **Notification API Enhancements** (`src/app/api/notifications/route.ts`):
+  - Added `POST` handler: Creates new notifications with title, message, type (APPOINTMENT/INVENTORY/PAYMENT/SYSTEM), userId (optional), clinicId
+  - Added `DELETE` handler: Bulk delete notifications by IDs array with clinicId validation
+  - Enhanced `GET` handler: Added `unreadOnly` and `limit` query parameters for filtered fetching
+  - Full authentication and input validation on all endpoints
+
+- **Notification Polling** (`src/components/notifications/notifications-page.tsx`):
+  - Added `refetchInterval: 30000` to TanStack Query for automatic 30-second polling
+  - Implemented new notification detection: compares current count with previous count via useState
+  - Shows "إشعارات جديدة" floating indicator (emerald pill with green pulsing dot + dismiss X) when new notifications arrive
+  - Auto-hides indicator after 5 seconds
+  - Added green dot next to page title when new notifications detected
+
+- **Header Notification Bell Enhancement** (`src/components/layout/header.tsx`):
+  - Replaced simple bell button with Popover-based notification dropdown
+  - Red badge shows unread count (9+ for counts over 9) with pulse animation when unread exist
+  - Popover shows 5 most recent unread notifications with:
+    - Type-colored dot indicator (sky=appointment, amber=inventory, emerald=payment, slate=system)
+    - Title (truncated), message (2-line clamp), time-ago in Arabic
+    - Individual "mark as read" button (Check icon) per notification
+  - "عرض الكل" (View All) button navigates to notifications page
+  - Emerald gradient header in popover with Bell icon and unread count badge
+  - Fetches recent unread notifications on popover open with 30s polling
+  - Mark-read mutation invalidates both notification-count and notifications-recent query keys
+
+- **Bulk Actions** (`src/components/notifications/notifications-page.tsx`):
+  - Added "تحديد الكل" (Select All) button with ListChecks icon
+  - Added "حذف المحدد" (Delete Selected) button with destructive variant and Trash2 icon
+  - Added "إلغاء التحديد" (Cancel Selection) button with X icon
+  - Checkbox on each notification card for individual selection
+  - Select-all checkbox at top of action bar
+  - Selected count display ("تم تحديد X إشعار")
+  - Selection highlight (emerald ring + background tint) on selected notification cards
+  - Bulk delete calls `DELETE /api/notifications` endpoint
+  - Toast confirmation showing deleted count
+
+### Part 2: Data Seeding Script
+
+- **Comprehensive Seed Script** (`prisma/seed.ts`):
+  - **2 Clinics**: عيادة النور لطب الأسنان (Al Noor), عيادة الابتسامة لطب الأسنان (Smile Dental)
+  - **3 Users** (upsert): SUPER_ADMIN admin@dcms.com, DOCTOR doctor@dcms.com, EMPLOYEE receptionist@dcms.com
+  - **34 Permissions**: Across 9 modules (patients, appointments, finance, inventory, employees, clinics, services, reports, settings)
+  - **4 Roles with permissions**:
+    - مدير (Admin): All 34 permissions
+    - طبيب (Doctor): 14 permissions (patients, appointments, services, inventory, finance, reports)
+    - موظف استقبال (Receptionist): 10 permissions (patients, appointments, services, finance)
+    - محاسب (Accountant): 11 permissions (finance, inventory, reports, patients, appointments)
+  - **15 Patients** with Arabic names, varied gender (male/female), phone numbers, some with allergies (حساسية بنسلين, لاترومايسين, أسبرين, ليود, لاتروفين) and medicalNotes (ضغط دم مرتفع, سكري نوع 2, أمراض قلبية, حامل, ربو)
+  - **8 Services**: تنظيف الأسنان (200 SAR/45min), حشو الأسنان (300/60min), خلع ضرس (250/30min), تبييض الأسنان (600/45min), تركيبات (1500/90min), تقويم الأسنان (5000/60min), علاج جذور (800/90min), فحص دوري (100/30min)
+  - **24 Appointments** across various dates (past, today, future) and statuses (PENDING, CONFIRMED, COMPLETED, CANCELLED, NO_SHOW, ARRIVED, IN_TREATMENT)
+  - **10 Payments** with varied methods (cash, card, transfer) and statuses (PAID, PARTIAL, PENDING)
+  - **5 Expenses**: إيجار, رواتب, مواد طبية, صيانة, كهرباء وماء
+  - **10 Inventory items** (مخدر موضعي, قفازات طبية, كمامات, حشو ضوئي, أدوات تعقيم, إبر تخدير, مادة طبع, معجون تنظيف, أسلاك تقويم, مادة حشو مؤقت) with quantities, min quantities, unit prices, and suppliers
+  - **8 Notifications** of various types (APPOINTMENT, INVENTORY, PAYMENT, SYSTEM) with Arabic messages, some read/some unread
+  - **5 Audit Log entries** for CREATE, UPDATE, LOGIN actions
+  - All data creation is idempotent: checks existing counts before creating, uses upsert for users/clinics/roles/permissions
+
+- **Package.json**: Added `"seed": "bunx tsx prisma/seed.ts"` script
+
+- Lint passes with zero errors
+- Dev server compiles without issues
+- Seed script runs successfully with all data created
+- No runtime errors
+
+Stage Summary:
+- Notification system significantly enhanced with polling, bell popover, bulk actions, and new notification indicators
+- Comprehensive data seeding provides realistic Arabic demo data for all modules
+- All text in Arabic, RTL layout, emerald/teal color theme
+- Full dark mode support
+- Idempotent seed script can be run multiple times safely
+
+---
+Task ID: cron-qa-6
+Agent: QA & Development Agent (Round 6)
+Task: QA testing, notification system enhancement, data seeding, user management, styling improvements
+
+Work Log:
+- QA tested all pages via agent-browser: login (admin, doctor), dashboard (both views), patients, appointments, finance, notifications, settings
+- Tested notification bell badge showing unread count
+- Tested notification popover with recent notifications
+- Tested Users management page navigation and rendering
+- Verified seeded data displays correctly (patients, appointments, services)
+- Tested dark mode via browser emulation
+- No browser errors or console errors found
+- All pages functional and rendering correctly
+
+### New Features Completed
+1. **Notification Polling** — Auto-polling every 30 seconds with "إشعارات جديدة" indicator
+2. **Notification Bell Badge** — Red badge with unread count, pulse animation, popover showing 5 recent unread notifications
+3. **Notification Popover** — Shows 5 most recent unread with type-colored dots, mark-as-read buttons, "عرض الكل" link
+4. **Create Notification API** — POST /api/notifications with title, message, type, userId, clinicId
+5. **Bulk Delete Notifications API** — DELETE /api/notifications with ids array
+6. **Bulk Notification Actions** — Select All, Delete Selected, Cancel Selection buttons on notifications page
+7. **Data Seeding Script** — prisma/seed.ts with 15 patients, 8 services, 24 appointments, 10 payments, 5 expenses, 10 inventory items, 8 notifications, 5 audit logs, 4 roles with permissions
+8. **User Management Page** — Full CRUD with stat cards, search/filter, add/edit dialogs, toggle active/inactive
+9. **Users API** — GET /api/users, PUT /api/users/[id], DELETE /api/users/[id]
+10. **Enhanced Empty States** — Gradient circles, descriptive text, CTA buttons for Notifications, Audit Logs, Roles, Inventory
+11. **Table Row Animations** — fadeInUpRow keyframe with staggered delays on Patients, Appointments, Services
+12. **Card Hover Micro-interactions** — scale(1.01)+shadow-lg, border-color transitions, translateY(-2px) on action cards
+13. **Settings Page Skeleton Loaders** — Loading skeletons for activity stats
+
+Stage Summary:
+- All 16+ modules functional with enhanced UI
+- Notification system now has polling, bell badge, popover, and bulk actions
+- Data seeding script provides rich demo data for all entities
+- User Management page with full CRUD operations
+- Enhanced empty states, table animations, and card micro-interactions
+- New API endpoints: POST/DELETE /api/notifications, GET/PUT/DELETE /api/users
+- Zero lint errors, zero runtime errors
+- Full RTL Arabic with dark mode support
+
+---
+
+## Phase 8: Notification System, Data Seeding, User Management ✅
+
+### New Features
+| Feature | Description |
+|---------|-------------|
+| **Notification Polling** | Auto-polling every 30s with "إشعارات جديدة" indicator and green dot |
+| **Notification Bell Badge** | Red badge with unread count + pulse animation on bell icon |
+| **Notification Popover** | 5 recent unread notifications with type dots, mark-as-read, "عرض الكل" |
+| **Create Notification API** | POST /api/notifications for creating new notifications |
+| **Bulk Delete API** | DELETE /api/notifications with ids array + clinicId validation |
+| **Bulk Notification Actions** | Select All, Delete Selected, Cancel Selection on notifications page |
+| **Data Seeding** | prisma/seed.ts: 15 patients, 8 services, 24 appointments, 10 payments, 5 expenses, 10 inventory, 8 notifications, 4 roles |
+| **User Management** | Full CRUD page for SUPER_ADMIN with stat cards, search, add/edit dialogs |
+| **Users API** | GET /api/users, PUT /api/users/[id], DELETE /api/users/[id] |
+| **Enhanced Empty States** | Gradient circles, descriptive text, CTA buttons |
+| **Table Row Animations** | fadeInUpRow keyframe with staggered delays |
+| **Card Micro-interactions** | scale, shadow, border-color, translateY hover effects |
+
+### Current Assessment
+- ✅ All 16+ modules functional with enhanced UI
+- ✅ Notification system with polling and bell badge
+- ✅ Rich demo data via seeding script
+- ✅ User Management with CRUD operations
+- ✅ Enhanced animations and micro-interactions
+- ✅ Auth persistence via zustand persist (localStorage)
+- ✅ Global search (Ctrl+K) functional
+- ✅ Dark mode toggle works
+- ✅ RTL Arabic layout throughout
+- ✅ Lint passes with zero errors
+- ✅ No runtime errors
+
+### Priority Recommendations for Next Phase
+1. **Add online booking** public page
+2. **WhatsApp integration** for appointment reminders
+3. **Subscription plans** management for SUPER_ADMIN
+4. **Real-time WebSocket notifications** — Socket.io-based live updates
+5. **PDF generation** for invoices and reports
+6. **Performance optimization** — lazy loading for heavy pages
+7. **Advanced appointment calendar** — drag-and-drop, time slots
+8. **Multi-language support** — English/Arabic toggle

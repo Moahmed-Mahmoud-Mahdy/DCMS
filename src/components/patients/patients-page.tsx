@@ -523,7 +523,8 @@ export function PatientsPage() {
                 {patients.map((patient: any, index: number) => (
                   <TableRow
                     key={patient.id}
-                    className={`hover:bg-emerald-50/50 dark:hover:bg-emerald-900/10 transition-colors cursor-pointer ${index % 2 === 1 ? 'bg-muted/30' : ''}`}
+                    className={`hover:bg-emerald-50/50 dark:hover:bg-emerald-900/10 transition-colors cursor-pointer ${index % 2 === 1 ? 'bg-muted/30' : ''} animate-row-in`}
+                    style={{ '--row-index': index } as React.CSSProperties}
                     onClick={() => navigate('patient-detail', { id: patient.id })}
                   >
                     <TableCell>
