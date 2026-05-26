@@ -48,6 +48,7 @@ import {
   BarChart3,
   Building2,
   Lock,
+  Printer,
 } from 'lucide-react'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts'
 import { toast } from '@/hooks/use-toast'
@@ -83,7 +84,15 @@ export function FinancePage() {
 
   return (
     <div className="space-y-6">
-      <h2 className="text-2xl font-bold">المالية</h2>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <h2 className="text-2xl font-bold">المالية</h2>
+        <div className="flex items-center gap-2 no-print">
+          <Button variant="outline" className="gap-2" onClick={() => window.print()}>
+            <Printer className="w-4 h-4" />
+            طباعة
+          </Button>
+        </div>
+      </div>
 
       {!currentClinicId ? (
         <Card>
@@ -97,54 +106,53 @@ export function FinancePage() {
       <>
       {/* Summary Cards with gradients */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Card className="overflow-hidden border-0 shadow-sm">
+        <Card className="overflow-hidden border-0 shadow-sm hover:scale-[1.02] transition-transform duration-200">
           <CardContent className="p-0">
-            <div className="bg-gradient-to-br from-green-500 to-green-600 p-4 text-white">
-              <div className="flex items-center justify-between mb-2">
-                <div className="w-10 h-10 rounded-lg bg-white/20 flex items-center justify-center">
-                  <TrendingUp className="w-5 h-5 text-white" />
+            <div className="bg-gradient-to-br from-green-500 to-green-600 p-6 text-white">
+              <div className="flex items-center justify-between mb-3">
+                <div className="w-12 h-12 rounded-xl bg-white/20 flex items-center justify-center">
+                  <TrendingUp className="w-6 h-6 text-white" />
                 </div>
                 <div className="flex items-center gap-0.5 text-green-200 text-xs">
                   <ArrowUpRight className="w-3 h-3" />
-                  <span>إيرادات</span>
+                  <span>↑ إيرادات</span>
                 </div>
               </div>
-              <p className="text-2xl font-bold">{revenue.toLocaleString()} ر.س</p>
-              <p className="text-sm text-white/80">إيرادات اليوم</p>
+              <p className="text-3xl font-bold">{revenue.toLocaleString()} ر.س</p>
+              <p className="text-sm text-white/80 mt-1">إيرادات اليوم</p>
             </div>
           </CardContent>
         </Card>
-        <Card className="overflow-hidden border-0 shadow-sm">
+        <Card className="overflow-hidden border-0 shadow-sm hover:scale-[1.02] transition-transform duration-200">
           <CardContent className="p-0">
-            <div className="bg-gradient-to-br from-red-400 to-red-500 p-4 text-white">
-              <div className="flex items-center justify-between mb-2">
-                <div className="w-10 h-10 rounded-lg bg-white/20 flex items-center justify-center">
-                  <TrendingDown className="w-5 h-5 text-white" />
+            <div className="bg-gradient-to-br from-red-400 to-red-500 p-6 text-white">
+              <div className="flex items-center justify-between mb-3">
+                <div className="w-12 h-12 rounded-xl bg-white/20 flex items-center justify-center">
+                  <TrendingDown className="w-6 h-6 text-white" />
                 </div>
                 <div className="flex items-center gap-0.5 text-red-200 text-xs">
                   <ArrowDownRight className="w-3 h-3" />
-                  <span>مصروفات</span>
+                  <span>↓ مصروفات</span>
                 </div>
               </div>
-              <p className="text-2xl font-bold">{expenses.toLocaleString()} ر.س</p>
-              <p className="text-sm text-white/80">مصروفات اليوم</p>
+              <p className="text-3xl font-bold">{expenses.toLocaleString()} ر.س</p>
+              <p className="text-sm text-white/80 mt-1">مصروفات اليوم</p>
             </div>
           </CardContent>
         </Card>
-        <Card className="overflow-hidden border-0 shadow-sm">
+        <Card className="overflow-hidden border-0 shadow-sm hover:scale-[1.02] transition-transform duration-200">
           <CardContent className="p-0">
-            <div className={`bg-gradient-to-br ${net >= 0 ? 'from-emerald-500 to-teal-600' : 'from-orange-500 to-red-500'} p-4 text-white`}>
-              <div className="flex items-center justify-between mb-2">
-                <div className="w-10 h-10 rounded-lg bg-white/20 flex items-center justify-center">
-                  <Scale className="w-5 h-5 text-white" />
+            <div className={`bg-gradient-to-br ${net >= 0 ? 'from-emerald-500 to-teal-600' : 'from-orange-500 to-red-500'} p-6 text-white`}>
+              <div className="flex items-center justify-between mb-3">
+                <div className="w-12 h-12 rounded-xl bg-white/20 flex items-center justify-center">
+                  <Scale className="w-6 h-6 text-white" />
                 </div>
                 <div className="flex items-center gap-0.5 text-white/70 text-xs">
-                  {net >= 0 ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
-                  <span>صافي</span>
+                  {net >= 0 ? <><ArrowUpRight className="w-3 h-3" /><span>↑ صافي</span></> : <><ArrowDownRight className="w-3 h-3" /><span>↓ صافي</span></>}
                 </div>
               </div>
-              <p className="text-2xl font-bold">{net.toLocaleString()} ر.س</p>
-              <p className="text-sm text-white/80">صافي اليوم</p>
+              <p className="text-3xl font-bold">{net.toLocaleString()} ر.س</p>
+              <p className="text-sm text-white/80 mt-1">صافي اليوم</p>
             </div>
           </CardContent>
         </Card>
@@ -260,10 +268,20 @@ function PaymentsTab() {
     <>
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-lg font-semibold">المدفوعات</h3>
-        <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setShowForm(true)}>
-          <Plus className="w-4 h-4 ml-1" />
-          إضافة دفعة
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            className="gap-1.5 text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+            onClick={() => setShowForm(true)}
+          >
+            <Plus className="w-4 h-4" />
+            إضافة دفعة سريعة
+          </Button>
+          <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setShowForm(true)}>
+            <Plus className="w-4 h-4 ml-1" />
+            إضافة دفعة
+          </Button>
+        </div>
       </div>
 
       {isLoading ? (

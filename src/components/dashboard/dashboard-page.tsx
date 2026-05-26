@@ -21,7 +21,8 @@ import {
   ArrowUpRight,
   ArrowDownRight,
 } from 'lucide-react'
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts'
+import { ScrollText } from 'lucide-react'
 
 export function DashboardPage() {
   const { user, currentClinicId, token } = useAuthStore()
@@ -68,6 +69,22 @@ export function DashboardPage() {
     },
   })
 
+  const { data: recentLogs } = useQuery({
+    queryKey: ['dashboard-audit-logs', currentClinicId],
+    queryFn: async () => {
+      const res = await fetch(`/api/audit-logs?limit=5`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) return []
+      return res.json() as Promise<any[]>
+    },
+  })
+
+  const isSuperAdmin = user?.role === 'SUPER_ADMIN'
+  const isDoctor = user?.role === 'DOCTOR'
+
+  const todayDate = new Date().toLocaleDateString('ar', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
+
   if (isLoading) {
     return (
       <div className="space-y-6">
@@ -81,14 +98,14 @@ export function DashboardPage() {
     )
   }
 
-  const isSuperAdmin = user?.role === 'SUPER_ADMIN'
-  const isDoctor = user?.role === 'DOCTOR'
-
   // Super Admin view
   if (isSuperAdmin) {
     return (
       <div className="space-y-6">
-        <h2 className="text-2xl font-bold">لوحة التحكم</h2>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <h2 className="text-2xl font-bold">لوحة التحكم</h2>
+          <p className="text-sm text-muted-foreground">{todayDate}</p>
+        </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <StatCard
@@ -125,13 +142,14 @@ export function DashboardPage() {
 
         {/* Revenue chart */}
         <Card className="shadow-sm">
-          <CardHeader>
+          <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle>نظرة عامة على الإيرادات</CardTitle>
+            <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-full">آخر 7 أيام</span>
           </CardHeader>
           <CardContent>
             {revenueData && revenueData.length > 0 ? (
-              <ResponsiveContainer width="100%" height={300}>
-                <BarChart data={revenueData}>
+              <ResponsiveContainer width="100%" height={380}>
+                <LineChart data={revenueData}>
                   <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
                   <XAxis dataKey="day" />
                   <YAxis />
@@ -142,12 +160,44 @@ export function DashboardPage() {
                       boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
                     }}
                   />
-                  <Bar dataKey="revenue" fill="#10b981" name="الإيرادات" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="expenses" fill="#ef4444" name="المصروفات" radius={[4, 4, 0, 0]} />
-                </BarChart>
+                  <Line type="monotone" dataKey="revenue" stroke="#10b981" strokeWidth={2} name="الإيرادات" dot={false} />
+                  <Line type="monotone" dataKey="expenses" stroke="#ef4444" strokeWidth={2} name="المصروفات" dot={false} />
+                </LineChart>
               </ResponsiveContainer>
             ) : (
               <EmptyState icon={DollarSign} message="لا توجد بيانات حتى الآن" />
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Recent Activity */}
+        <Card className="shadow-sm">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <ScrollText className="w-5 h-5 text-emerald-600" />
+              النشاط الأخير
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {recentLogs && recentLogs.length > 0 ? (
+              <div className="space-y-3">
+                {recentLogs.slice(0, 5).map((log: any) => (
+                  <div key={log.id} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg">
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center text-emerald-700 dark:text-emerald-400 text-xs font-bold">
+                        {log.user?.name?.charAt(0) || '؟'}
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium">{log.user?.name || 'مستخدم'}</p>
+                        <p className="text-xs text-muted-foreground">{log.details || log.action}</p>
+                      </div>
+                    </div>
+                    <span className="text-xs text-muted-foreground">{new Date(log.createdAt).toLocaleString('ar')}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <EmptyState icon={ScrollText} message="لا يوجد نشاط حديث" />
             )}
           </CardContent>
         </Card>
@@ -158,7 +208,13 @@ export function DashboardPage() {
   // Doctor / Employee view
   return (
     <div className="space-y-6">
-      <h2 className="text-2xl font-bold">لوحة التحكم</h2>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h2 className="text-2xl font-bold">لوحة التحكم</h2>
+          <p className="text-sm text-muted-foreground mt-1">مرحباً، {user?.name || 'مستخدم'}</p>
+        </div>
+        <p className="text-sm text-muted-foreground">{todayDate}</p>
+      </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <StatCard
@@ -247,12 +303,13 @@ export function DashboardPage() {
 
       {/* Revenue Chart */}
       <Card className="shadow-sm">
-        <CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle>الإيرادات والمصروفات</CardTitle>
+          <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-full">آخر 7 أيام</span>
         </CardHeader>
         <CardContent>
           {revenueData && revenueData.length > 0 ? (
-            <ResponsiveContainer width="100%" height={300}>
+            <ResponsiveContainer width="100%" height={380}>
               <BarChart data={revenueData}>
                 <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
                 <XAxis dataKey="day" />
@@ -306,6 +363,38 @@ export function DashboardPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* Recent Activity */}
+      <Card className="shadow-sm">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <ScrollText className="w-5 h-5 text-emerald-600" />
+            النشاط الأخير
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {recentLogs && recentLogs.length > 0 ? (
+            <div className="space-y-3">
+              {recentLogs.slice(0, 5).map((log: any) => (
+                <div key={log.id} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg">
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center text-emerald-700 dark:text-emerald-400 text-xs font-bold">
+                      {log.user?.name?.charAt(0) || '؟'}
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium">{log.user?.name || 'مستخدم'}</p>
+                      <p className="text-xs text-muted-foreground">{log.details || log.action}</p>
+                    </div>
+                  </div>
+                  <span className="text-xs text-muted-foreground">{new Date(log.createdAt).toLocaleString('ar')}</span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <EmptyState icon={ScrollText} message="لا يوجد نشاط حديث" />
+          )}
+        </CardContent>
+      </Card>
     </div>
   )
 }
@@ -331,7 +420,7 @@ function StatCard({
 }) {
   return (
     <Card
-      className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-0.5 overflow-hidden border-0"
+      className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-0.5 hover:scale-[1.02] overflow-hidden border-0"
       onClick={onClick}
     >
       <CardContent className="p-0">
@@ -374,7 +463,7 @@ function QuickActionCard({
 }) {
   return (
     <Card
-      className={`cursor-pointer transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md bg-gradient-to-r ${gradient} border-0`}
+      className={`cursor-pointer transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md hover:scale-[1.02] bg-gradient-to-r ${gradient} border-0`}
       onClick={onClick}
     >
       <CardContent className="p-4 flex items-center gap-3">

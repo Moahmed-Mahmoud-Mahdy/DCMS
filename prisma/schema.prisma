@@ -250,8 +250,10 @@ model Treatment {
   employeeId  String?
   notes       String?
   toothNo     String?  // tooth number if applicable
+  status      String   @default("treated") // treated, in_progress, needs_attention, scheduled
   date        DateTime @default(now())
   createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   patient     Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
   service     Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)

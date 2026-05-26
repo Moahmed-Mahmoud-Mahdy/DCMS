@@ -1,5 +1,6 @@
 'use client'
 
+import { useState, useEffect } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigationStore, type Page } from '@/stores/navigation-store'
 import { useAuthStore } from '@/stores/auth-store'
@@ -82,6 +83,8 @@ export function Header({ onMenuToggle }: HeaderProps) {
   const logoutMutation = useLogout()
   const queryClient = useQueryClient()
   const { theme, setTheme } = useTheme()
+  const [scrolled, setScrolled] = useState(false)
+  const [searchFocused, setSearchFocused] = useState(false)
 
   const roleLabel =
     user?.role === 'SUPER_ADMIN'
@@ -150,8 +153,16 @@ export function Header({ onMenuToggle }: HeaderProps) {
     queryClient.invalidateQueries()
   }
 
+  // Scroll listener for shadow
+  useState(() => {
+    if (typeof window === 'undefined') return
+    const handleScroll = () => setScrolled(window.scrollY > 10)
+    window.addEventListener('scroll', handleScroll)
+    return () => window.removeEventListener('scroll', handleScroll)
+  })
+
   return (
-    <header className="sticky top-0 z-30 bg-white/80 dark:bg-gray-900/80 backdrop-blur-sm border-b px-4 lg:px-6 h-16 flex items-center gap-4">
+    <header className={`sticky top-0 z-30 bg-white/80 dark:bg-gray-900/80 backdrop-blur-sm border-b px-4 lg:px-6 h-16 flex items-center gap-4 transition-shadow duration-300 ${scrolled ? 'shadow-md' : ''}`}>
       {/* Mobile menu button */}
       <Button
         variant="ghost"
@@ -212,11 +223,13 @@ export function Header({ onMenuToggle }: HeaderProps) {
       )}
 
       {/* Search */}
-      <div className="hidden md:flex relative">
+      <div className={`hidden md:flex relative transition-all duration-300 ${searchFocused ? 'w-96' : 'w-64'}`}>
         <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
         <Input
           placeholder="بحث..."
-          className="w-64 pr-9 h-9"
+          className="w-full pr-9 h-9 transition-all duration-300"
+          onFocus={() => setSearchFocused(true)}
+          onBlur={() => setSearchFocused(false)}
         />
       </div>
 
@@ -239,9 +252,9 @@ export function Header({ onMenuToggle }: HeaderProps) {
         className="relative h-9 w-9"
         onClick={() => navigate('notifications')}
       >
-        <Bell className="w-5 h-5" />
+        <Bell className={`w-5 h-5 ${notifCount && notifCount > 0 ? 'animate-[ring_0.6s_ease-in-out]' : ''}`} />
         {notifCount && notifCount > 0 ? (
-          <Badge className="absolute -top-1 -left-1 h-5 min-w-[20px] rounded-full p-0 flex items-center justify-center text-[10px] bg-red-500 text-white border-0">
+          <Badge className="absolute -top-1 -left-1 h-5 min-w-[20px] rounded-full p-0 flex items-center justify-center text-[10px] bg-red-500 text-white border-0 animate-pulse">
             {notifCount > 9 ? '9+' : notifCount}
           </Badge>
         ) : null}

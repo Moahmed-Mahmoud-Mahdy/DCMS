@@ -1,6 +1,7 @@
 'use client'
 
-import { useQuery } from '@tanstack/react-query'
+import { useState, useMemo } from 'react'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@/stores/auth-store'
 import { useNavigationStore } from '@/stores/navigation-store'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -28,12 +29,28 @@ import {
   Heart,
   AlertTriangle,
   Clock,
+  SmilePlus,
+  Trash2,
+  Pencil,
 } from 'lucide-react'
+import { DentalChart, type ToothData, type ToothStatus } from '@/components/patients/dental-chart'
+import { TreatmentDialog } from '@/components/patients/treatment-dialog'
+import { toothNames, treatmentStatusLabels, treatmentStatusColors } from '@/components/patients/dental-chart-utils'
+import { toast } from 'sonner'
 
 export function PatientDetailPage() {
   const { token, currentClinicId } = useAuthStore()
   const { pageParams, goBack } = useNavigationStore()
   const patientId = pageParams.id
+
+  const [selectedTooth, setSelectedTooth] = useState<number | null>(null)
+  const [treatmentDialogOpen, setTreatmentDialogOpen] = useState(false)
+  const [editingTreatment, setEditingTreatment] = useState<{
+    id: string
+    serviceId: string
+    status: string
+    notes?: string
+  } | null>(null)
 
   const { data: patient, isLoading } = useQuery({
     queryKey: ['patient-detail', patientId],
@@ -74,6 +91,109 @@ export function PatientDetailPage() {
     },
     enabled: !!patientId && !!currentClinicId,
   })
+
+  // Fetch treatments for this patient
+  const { data: treatments = [] } = useQuery({
+    queryKey: ['treatments', patientId],
+    queryFn: async () => {
+      const res = await fetch(`/api/treatments?patientId=${patientId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) return []
+      return res.json() as Promise<any[]>
+    },
+    enabled: !!patientId,
+  })
+
+  // Build tooth data map from treatments
+  const teethData: ToothData[] = useMemo(() => {
+    // For each tooth that has treatments, determine the worst status
+    const toothMap = new Map<number, { status: ToothStatus; treatmentName?: string; notes?: string }>()
+
+    const statusPriority: Record<string, number> = {
+      needs_attention: 4,
+      in_progress: 3,
+      scheduled: 2,
+      treated: 1,
+    }
+
+    for (const t of treatments) {
+      if (!t.toothNo) continue
+      const toothNo = parseInt(t.toothNo, 10)
+      if (isNaN(toothNo) || toothNo < 1 || toothNo > 32) continue
+
+      const existing = toothMap.get(toothNo)
+      const tStatus = (t.status || 'treated') as ToothStatus
+      const existingPriority = statusPriority[existing?.status || 'healthy'] || 0
+      const newPriority = statusPriority[tStatus] || 0
+
+      if (!existing || newPriority > existingPriority) {
+        toothMap.set(toothNo, {
+          status: tStatus,
+          treatmentName: t.service?.name || '',
+          notes: t.notes || undefined,
+        })
+      }
+    }
+
+    // Convert to array of ToothData
+    return Array.from(toothMap.entries()).map(([number, data]) => ({
+      number,
+      ...data,
+    }))
+  }, [treatments])
+
+  // Treatments for the currently selected tooth
+  const selectedToothTreatments = useMemo(() => {
+    if (!selectedTooth) return []
+    return treatments.filter((t: any) => t.toothNo === String(selectedTooth))
+  }, [treatments, selectedTooth])
+
+  // Delete treatment mutation
+  const queryClient = useQueryClient()
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/treatments/${id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) {
+        const err = await res.json()
+        throw new Error(err.error || 'فشل حذف العلاج')
+      }
+      return res.json()
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['treatments', patientId] })
+      toast.success('تم حذف العلاج')
+    },
+    onError: (error: Error) => {
+      toast.error(error.message)
+    },
+  })
+
+  const handleToothDoubleClick = (toothNumber: number) => {
+    setSelectedTooth(toothNumber)
+    setEditingTreatment(null)
+    setTreatmentDialogOpen(true)
+  }
+
+  const handleEditTreatment = (treatment: any) => {
+    setSelectedTooth(parseInt(treatment.toothNo, 10))
+    setEditingTreatment({
+      id: treatment.id,
+      serviceId: treatment.serviceId,
+      status: treatment.status,
+      notes: treatment.notes,
+    })
+    setTreatmentDialogOpen(true)
+  }
+
+  const handleDeleteTreatment = (id: string) => {
+    if (confirm('هل أنت متأكد من حذف هذا العلاج؟')) {
+      deleteMutation.mutate(id)
+    }
+  }
 
   if (isLoading) {
     return (
@@ -178,13 +298,17 @@ export function PatientDetailPage() {
           </CardContent>
         </Card>
 
-        {/* Tabs: Appointments & Payments */}
+        {/* Tabs: Appointments, Dental Chart & Payments */}
         <div className="lg:col-span-2">
           <Tabs defaultValue="upcoming" dir="rtl">
-            <TabsList className="w-full justify-start">
+            <TabsList className="w-full justify-start flex-wrap">
               <TabsTrigger value="upcoming" className="gap-1.5">
                 <Clock className="w-4 h-4" />
-                المواعيد القادمة ({upcomingAppointments.length})
+                المواعيد ({upcomingAppointments.length})
+              </TabsTrigger>
+              <TabsTrigger value="dental-chart" className="gap-1.5">
+                <SmilePlus className="w-4 h-4" />
+                خريطة الأسنان
               </TabsTrigger>
               <TabsTrigger value="history" className="gap-1.5">
                 <Stethoscope className="w-4 h-4" />
@@ -220,6 +344,186 @@ export function PatientDetailPage() {
                               <TableCell>{apt.service?.name || apt.serviceName || '-'}</TableCell>
                               <TableCell>
                                 <AppointmentStatusBadge status={apt.status} />
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+            </TabsContent>
+
+            <TabsContent value="dental-chart" className="mt-4 space-y-4">
+              {/* Dental Chart Card */}
+              <Card className="shadow-sm">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <SmilePlus className="w-5 h-5 text-emerald-600" />
+                    خريطة الأسنان
+                  </CardTitle>
+                  <p className="text-sm text-muted-foreground">
+                    {patient.name} — انقر مرتين على أي سن لإضافة علاج
+                  </p>
+                </CardHeader>
+                <CardContent>
+                  <DentalChart
+                    teeth={teethData}
+                    selectedTooth={selectedTooth}
+                    onToothSelect={setSelectedTooth}
+                    onToothDoubleClick={handleToothDoubleClick}
+                  />
+                </CardContent>
+              </Card>
+
+              {/* Selected tooth treatments */}
+              {selectedTooth && (
+                <Card className="shadow-sm">
+                  <CardHeader className="pb-2">
+                    <div className="flex items-center justify-between">
+                      <CardTitle className="text-base flex items-center gap-2">
+                        🦷 علاجات سن #{selectedTooth}
+                        <span className="text-sm text-muted-foreground font-normal">
+                          ({toothNames[selectedTooth]})
+                        </span>
+                      </CardTitle>
+                      <Button
+                        size="sm"
+                        className="gap-1"
+                        onClick={() => {
+                          setEditingTreatment(null)
+                          setTreatmentDialogOpen(true)
+                        }}
+                      >
+                        <SmilePlus className="w-3.5 h-3.5" />
+                        إضافة علاج
+                      </Button>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    {selectedToothTreatments.length === 0 ? (
+                      <div className="text-center py-6 text-muted-foreground">
+                        <SmilePlus className="w-8 h-8 mx-auto mb-2 opacity-20" />
+                        <p className="text-sm">لا توجد علاجات لهذا السن</p>
+                        <p className="text-xs mt-1">انقر مرتين على السن أو اضغط الزر أعلاه لإضافة علاج</p>
+                      </div>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>الإجراء</TableHead>
+                              <TableHead>الحالة</TableHead>
+                              <TableHead>التاريخ</TableHead>
+                              <TableHead>ملاحظات</TableHead>
+                              <TableHead className="w-[80px]">إجراءات</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {selectedToothTreatments.map((t: any) => (
+                              <TableRow key={t.id}>
+                                <TableCell className="font-medium">
+                                  {t.service?.name || '-'}
+                                </TableCell>
+                                <TableCell>
+                                  <Badge
+                                    variant="secondary"
+                                    className={treatmentStatusColors[t.status] || ''}
+                                  >
+                                    {treatmentStatusLabels[t.status] || t.status}
+                                  </Badge>
+                                </TableCell>
+                                <TableCell>
+                                  {new Date(t.date).toLocaleDateString('ar')}
+                                </TableCell>
+                                <TableCell className="max-w-[200px] truncate">
+                                  {t.notes || '-'}
+                                </TableCell>
+                                <TableCell>
+                                  <div className="flex items-center gap-1">
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-7 w-7"
+                                      onClick={() => handleEditTreatment(t)}
+                                    >
+                                      <Pencil className="w-3.5 h-3.5" />
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-7 w-7 text-red-500 hover:text-red-700"
+                                      onClick={() => handleDeleteTreatment(t.id)}
+                                      disabled={deleteMutation.isPending}
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </Button>
+                                  </div>
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              )}
+
+              {/* All treatments summary */}
+              {treatments.length > 0 && (
+                <Card className="shadow-sm">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-base flex items-center gap-2">
+                      <Stethoscope className="w-4 h-4 text-emerald-600" />
+                      جميع العلاجات ({treatments.length})
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="overflow-x-auto max-h-96 overflow-y-auto custom-scrollbar">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>السن</TableHead>
+                            <TableHead>الإجراء</TableHead>
+                            <TableHead>الحالة</TableHead>
+                            <TableHead>التاريخ</TableHead>
+                            <TableHead>ملاحظات</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {treatments.map((t: any) => (
+                            <TableRow
+                              key={t.id}
+                              className="cursor-pointer hover:bg-muted/50"
+                              onClick={() => setSelectedTooth(t.toothNo ? parseInt(t.toothNo, 10) : null)}
+                            >
+                              <TableCell>
+                                {t.toothNo ? (
+                                  <Badge variant="outline" className="font-mono">
+                                    #{t.toothNo}
+                                  </Badge>
+                                ) : (
+                                  <span className="text-muted-foreground">—</span>
+                                )}
+                              </TableCell>
+                              <TableCell className="font-medium">
+                                {t.service?.name || '-'}
+                              </TableCell>
+                              <TableCell>
+                                <Badge
+                                  variant="secondary"
+                                  className={treatmentStatusColors[t.status] || ''}
+                                >
+                                  {treatmentStatusLabels[t.status] || t.status}
+                                </Badge>
+                              </TableCell>
+                              <TableCell>
+                                {new Date(t.date).toLocaleDateString('ar')}
+                              </TableCell>
+                              <TableCell className="max-w-[150px] truncate">
+                                {t.notes || '-'}
                               </TableCell>
                             </TableRow>
                           ))}
@@ -327,6 +631,19 @@ export function PatientDetailPage() {
           </Tabs>
         </div>
       </div>
+
+      {/* Treatment Dialog */}
+      {selectedTooth && (
+        <TreatmentDialog
+          key={editingTreatment?.id || 'new'}
+          open={treatmentDialogOpen}
+          onOpenChange={setTreatmentDialogOpen}
+          toothNumber={selectedTooth}
+          patientId={patientId || ''}
+          clinicId={currentClinicId || ''}
+          existingTreatment={editingTreatment}
+        />
+      )}
     </div>
   )
 }

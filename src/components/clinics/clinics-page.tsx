@@ -25,7 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Plus, Building2, Phone, Mail, MapPin, Edit, Archive, ArchiveRestore } from 'lucide-react'
+import { Plus, Building2, Phone, Mail, MapPin, Edit, Archive, ArchiveRestore, Eye, Users } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
 
 export function ClinicsPage() {
@@ -171,8 +171,12 @@ export function ClinicsPage() {
         </Card>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredClinics.map((clinic: any) => (
-            <Card key={clinic.id} className="hover:shadow-md transition-shadow">
+          {filteredClinics.map((clinic: any, index: number) => (
+            <Card
+              key={clinic.id}
+              className={`hover:shadow-md transition-all duration-300 border-r-4 animate-fade-in-up ${clinic.isActive ? 'border-r-emerald-500' : 'border-r-gray-400'}`}
+              style={{ animationDelay: `${index * 80}ms` }}
+            >
               <CardContent className="p-4">
                 <div className="flex items-start justify-between mb-3">
                   <div className="flex items-center gap-3">
@@ -186,9 +190,15 @@ export function ClinicsPage() {
                       )}
                     </div>
                   </div>
-                  <Badge variant={clinic.isActive ? 'default' : 'secondary'} className={clinic.isActive ? 'bg-emerald-100 text-emerald-700' : ''}>
-                    {clinic.isActive ? 'نشطة' : 'مؤرشفة'}
-                  </Badge>
+                  <div className="flex items-center gap-2">
+                    <Badge className="bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 gap-1">
+                      <Users className="w-3 h-3" />
+                      {clinic._count?.patients ?? clinic.patients?.length ?? 0}
+                    </Badge>
+                    <Badge variant={clinic.isActive ? 'default' : 'secondary'} className={clinic.isActive ? 'bg-emerald-100 text-emerald-700' : ''}>
+                      {clinic.isActive ? 'نشطة' : 'مؤرشفة'}
+                    </Badge>
+                  </div>
                 </div>
 
                 <div className="space-y-2 text-sm text-muted-foreground">
@@ -213,6 +223,15 @@ export function ClinicsPage() {
                 </div>
 
                 <div className="flex items-center gap-2 mt-4 pt-3 border-t">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-xs gap-1"
+                    onClick={() => toast({ title: `عرض تفاصيل ${clinic.name}` })}
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    عرض
+                  </Button>
                   <Button
                     variant="ghost"
                     size="sm"

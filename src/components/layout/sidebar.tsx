@@ -150,7 +150,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
       >
         {/* Logo */}
         <div className="flex items-center gap-3 p-6 border-b border-emerald-800 dark:border-gray-700">
-          <div className="w-10 h-10 rounded-xl bg-emerald-500 dark:bg-emerald-600 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl bg-emerald-500 dark:bg-emerald-600 flex items-center justify-center animate-[breathe_3s_ease-in-out_infinite]">
             <Stethoscope className="w-6 h-6 text-white" />
           </div>
           <div>
@@ -173,7 +173,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
             const visibleItems = group.items.filter(isItemVisible)
             if (visibleItems.length === 0) return null
             return (
-              <div key={group.title} className="mb-4">
+              <div key={group.title} className="mb-2">
                 <p className="px-6 text-xs font-medium text-emerald-400 mb-2">
                   {group.title}
                 </p>
@@ -185,7 +185,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
                         key={item.page}
                         onClick={() => handleNav(item.page)}
                         className={cn(
-                          'w-full relative flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all duration-200',
+                          'w-full relative flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all duration-200 hover:mr-1',
                           isActive
                             ? 'bg-emerald-500/25 text-white font-semibold shadow-sm shadow-emerald-500/10'
                             : 'text-emerald-200 hover:bg-emerald-800/50 hover:text-white'
@@ -206,10 +206,16 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
                     )
                   })}
                 </div>
+                <div className="mx-4 my-2 h-px bg-emerald-800/40 dark:bg-gray-700/40" />
               </div>
             )
           })}
         </ScrollArea>
+
+        {/* Version */}
+        <div className="px-6 py-2 text-center">
+          <p className="text-[10px] text-emerald-500/60">الإصدار 1.0.0</p>
+        </div>
 
         {/* User info & Logout */}
         <div className="border-t border-emerald-800 dark:border-gray-700 p-4">
