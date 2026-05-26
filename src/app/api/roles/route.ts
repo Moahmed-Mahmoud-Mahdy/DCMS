@@ -70,7 +70,6 @@ export async function POST(request: NextRequest) {
           roleId: role.id,
           permissionId: p.id,
         })),
-        skipDuplicates: true,
       })
     }
 

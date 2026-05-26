@@ -40,7 +40,6 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
             roleId: id,
             permissionId: p.id,
           })),
-          skipDuplicates: true,
         })
       }
     }

@@ -3244,3 +3244,25 @@ Stage Summary:
 - All 7 form dialog infinite re-render bugs fixed
 - No remaining `useState(x)[0]` anti-pattern in the codebase
 - Zero lint errors, no runtime errors
+
+---
+Task ID: 12-b
+Agent: Main Agent
+Task: Fix "فشل تحديث الدور" error when creating/updating roles with permissions
+
+Work Log:
+- Investigated the error: server returned 500 "فشل تحديث الدور"
+- Checked dev server logs: found PrismaClientValidationError
+- Root cause: `skipDuplicates: true` option in `db.rolePermission.createMany()` is NOT supported by Prisma with SQLite
+- Error message: "Unknown argument `skipDuplicates`. Available options are marked with ?."
+- Fixed POST route `/api/roles/route.ts`: removed `skipDuplicates` from createMany
+- Fixed PUT route `/api/roles/[id]/route.ts`: removed `skipDuplicates` from createMany (already fixed by agent)
+- Note: skipDuplicates is safe to remove because we already delete all existing permissions before creating new ones (deleteMany + createMany pattern), so there are no duplicates
+- Tested role creation: ✅ creates role with 4 permissions successfully
+- Tested role update: ✅ updates role with 2 permissions successfully
+- Lint passes with zero errors
+
+Stage Summary:
+- Role creation and update with permissions now works correctly
+- Removed unsupported `skipDuplicates` Prisma option from both API routes
+- No more "فشل تحديث الدور" error
