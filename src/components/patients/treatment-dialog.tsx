@@ -186,7 +186,7 @@ export function TreatmentDialog({
               <SelectContent>
                 {services.map((s: any) => (
                   <SelectItem key={s.id} value={s.id}>
-                    {s.name} — {s.price} ر.س
+                    {s.name} — {s.price} ج.م
                   </SelectItem>
                 ))}
               </SelectContent>

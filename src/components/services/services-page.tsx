@@ -346,13 +346,13 @@ export function ServicesPage() {
             />
             <StatCard
               title="متوسط السعر"
-              value={`${stats.avgPrice.toLocaleString()} ر.س`}
+              value={`${stats.avgPrice.toLocaleString()} ج.م`}
               icon={DollarSign}
               gradient="from-green-500 to-green-600"
             />
             <StatCard
               title="إجمالي القيمة"
-              value={`${stats.totalValue.toLocaleString()} ر.س`}
+              value={`${stats.totalValue.toLocaleString()} ج.م`}
               icon={BarChart3}
               gradient="from-cyan-500 to-cyan-600"
             />
@@ -504,7 +504,7 @@ export function ServicesPage() {
                       {/* Price prominently displayed */}
                       <div className="absolute bottom-3 left-3 flex items-center gap-2">
                         <span className="text-2xl font-bold">{service.price.toLocaleString()}</span>
-                        <span className="text-sm text-white/80 mr-1">ر.س</span>
+                        <span className="text-sm text-white/80 mr-1">ج.م</span>
                       </div>
                     </div>
                     <CardContent className="p-4">
@@ -611,7 +611,7 @@ export function ServicesPage() {
                             {cat.label}
                           </Badge>
                         </TableCell>
-                        <TableCell className="font-semibold text-emerald-700 dark:text-emerald-400">{service.price.toLocaleString()} ر.س</TableCell>
+                        <TableCell className="font-semibold text-emerald-700 dark:text-emerald-400">{service.price.toLocaleString()} ج.م</TableCell>
                         <TableCell>
                           <div className="flex items-center gap-1 text-muted-foreground">
                             <Clock className="w-3.5 h-3.5" />
@@ -779,7 +779,7 @@ function ServiceFormDialog({
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label>السعر (ر.س) *</Label>
+              <Label>السعر (ج.م) *</Label>
               <Input
                 type="number"
                 value={form.price}

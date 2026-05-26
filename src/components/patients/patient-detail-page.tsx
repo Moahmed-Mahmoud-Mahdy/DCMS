@@ -39,11 +39,26 @@ import {
   DollarSign,
   TrendingUp,
   CheckCircle,
+  MessageCircle,
+  Pin,
+  Plus,
+  StickyNote,
 } from 'lucide-react'
 import { DentalChart, type ToothData, type ToothStatus } from '@/components/patients/dental-chart'
 import { TreatmentDialog } from '@/components/patients/treatment-dialog'
 import { toothNames, treatmentStatusLabels, treatmentStatusColors } from '@/components/patients/dental-chart-utils'
 import { toast } from 'sonner'
+
+// Helper: Format phone number for WhatsApp (Egyptian code +2)
+function formatPhoneForWhatsApp(phone: string): string {
+  if (!phone) return ''
+  let cleaned = phone.replace(/[\s\-\(\)]/g, '')
+  if (cleaned.startsWith('+')) return cleaned.substring(1)
+  if (cleaned.startsWith('00')) return cleaned.substring(2)
+  if (cleaned.startsWith('0')) return '2' + cleaned.substring(1)
+  if (!cleaned.startsWith('2')) return '2' + cleaned
+  return cleaned
+}
 
 export function PatientDetailPage() {
   const { token, currentClinicId } = useAuthStore()
@@ -58,6 +73,12 @@ export function PatientDetailPage() {
     status: string
     notes?: string
   } | null>(null)
+
+  // Sticky Notes states
+  const [newNoteContent, setNewNoteContent] = useState('')
+  const [newNoteColor, setNewNoteColor] = useState('yellow')
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null)
+  const [editingNoteContent, setEditingNoteContent] = useState('')
 
   const { data: patient, isLoading } = useQuery({
     queryKey: ['patient-detail', patientId],
@@ -220,7 +241,7 @@ export function PatientDetailPage() {
         id: p.id,
         type: 'payment',
         date: new Date(p.createdAt),
-        description: `دفعة: ${p.amount?.toLocaleString() || 0} ر.س`,
+        description: `دفعة: ${p.amount?.toLocaleString() || 0} ج.م`,
         status: statusMap[p.status] || p.status,
         icon: CreditCard,
         color: 'text-amber-600 dark:text-amber-400',
@@ -250,6 +271,86 @@ export function PatientDetailPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['treatments', patientId] })
       toast.success('تم حذف العلاج')
+    },
+    onError: (error: Error) => {
+      toast.error(error.message)
+    },
+  })
+
+  // ==========================================
+  // Patient Notes (Sticky Notes)
+  // ==========================================
+  const { data: patientNotes = [] } = useQuery({
+    queryKey: ['patient-notes', patientId],
+    queryFn: async () => {
+      const res = await fetch(`/api/patient-notes?patientId=${patientId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) return []
+      return res.json() as Promise<any[]>
+    },
+    enabled: !!patientId,
+  })
+
+  const createNoteMutation = useMutation({
+    mutationFn: async (data: { content: string; color: string }) => {
+      const res = await fetch('/api/patient-notes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ ...data, patientId }),
+      })
+      if (!res.ok) {
+        const err = await res.json()
+        throw new Error(err.error || 'فشل إنشاء الملاحظة')
+      }
+      return res.json()
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['patient-notes', patientId] })
+      toast.success('تم إنشاء الملاحظة')
+    },
+    onError: (error: Error) => {
+      toast.error(error.message)
+    },
+  })
+
+  const updateNoteMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: { content?: string; color?: string; isPinned?: boolean } }) => {
+      const res = await fetch(`/api/patient-notes/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify(data),
+      })
+      if (!res.ok) {
+        const err = await res.json()
+        throw new Error(err.error || 'فشل تحديث الملاحظة')
+      }
+      return res.json()
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['patient-notes', patientId] })
+      toast.success('تم تحديث الملاحظة')
+    },
+    onError: (error: Error) => {
+      toast.error(error.message)
+    },
+  })
+
+  const deleteNoteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/patient-notes/${id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) {
+        const err = await res.json()
+        throw new Error(err.error || 'فشل حذف الملاحظة')
+      }
+      return res.json()
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['patient-notes', patientId] })
+      toast.success('تم حذف الملاحظة')
     },
     onError: (error: Error) => {
       toast.error(error.message)
@@ -504,7 +605,7 @@ export function PatientDetailPage() {
             </div>
             <div>
               <p className="text-xs text-muted-foreground">إجمالي المدفوعات</p>
-              <p className="text-lg font-bold">{totalPaymentsAmount.toLocaleString()} <span className="text-xs font-normal">ر.س</span></p>
+              <p className="text-lg font-bold">{totalPaymentsAmount.toLocaleString()} <span className="text-xs font-normal">ج.م</span></p>
             </div>
           </CardContent>
         </Card>
@@ -515,7 +616,7 @@ export function PatientDetailPage() {
             </div>
             <div>
               <p className="text-xs text-muted-foreground">المتبقي</p>
-              <p className={`text-lg font-bold ${remainingAmount > 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}`}>{remainingAmount.toLocaleString()} <span className="text-xs font-normal">ر.س</span></p>
+              <p className={`text-lg font-bold ${remainingAmount > 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}`}>{remainingAmount.toLocaleString()} <span className="text-xs font-normal">ج.م</span></p>
             </div>
           </CardContent>
         </Card>
@@ -555,8 +656,52 @@ export function PatientDetailPage() {
 
             {/* Contact Info */}
             <div className="space-y-3">
-              <InfoRow icon={Phone} label="الهاتف" value={patient.phone} dir="ltr" />
-              {patient.phone2 && <InfoRow icon={Phone} label="هاتف إضافي" value={patient.phone2} dir="ltr" />}
+              <div className="flex items-center gap-2">
+                <div className="flex-1">
+                  <InfoRow icon={Phone} label="الهاتف" value={patient.phone} dir="ltr" />
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 w-8 p-0 text-green-600 hover:text-green-700 hover:bg-green-50 dark:text-green-400 dark:hover:bg-green-900/20 shrink-0"
+                  title="مراسلة واتساب"
+                  onClick={() => {
+                    const message = `مرحباً ${patient.name}، تحياتنا من عيادة الأسنان.`
+                    const phone = formatPhoneForWhatsApp(patient.phone)
+                    if (phone) {
+                      window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, '_blank')
+                    } else {
+                      toast.error('لا يوجد رقم هاتف للمريض')
+                    }
+                  }}
+                >
+                  <MessageCircle className="w-4 h-4" />
+                </Button>
+              </div>
+              {patient.phone2 && (
+                <div className="flex items-center gap-2">
+                  <div className="flex-1">
+                    <InfoRow icon={Phone} label="هاتف إضافي" value={patient.phone2} dir="ltr" />
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 w-8 p-0 text-green-600 hover:text-green-700 hover:bg-green-50 dark:text-green-400 dark:hover:bg-green-900/20 shrink-0"
+                    title="مراسلة واتساب"
+                    onClick={() => {
+                      const message = `مرحباً ${patient.name}، تحياتنا من عيادة الأسنان.`
+                      const phone = formatPhoneForWhatsApp(patient.phone2)
+                      if (phone) {
+                        window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, '_blank')
+                      } else {
+                        toast.error('لا يوجد رقم هاتف')
+                      }
+                    }}
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                  </Button>
+                </div>
+              )}
               {patient.email && <InfoRow icon={Mail} label="البريد" value={patient.email} dir="ltr" />}
               {patient.address && <InfoRow icon={MapPin} label="العنوان" value={patient.address} />}
             </div>
@@ -634,6 +779,10 @@ export function PatientDetailPage() {
               <TabsTrigger value="payments" className="gap-1.5">
                 <CreditCard className="w-4 h-4" />
                 المدفوعات ({(payments || []).length})
+              </TabsTrigger>
+              <TabsTrigger value="notes" className="gap-1.5">
+                <StickyNote className="w-4 h-4" />
+                ملاحظات سريعة ({patientNotes.length})
               </TabsTrigger>
             </TabsList>
 
@@ -982,21 +1131,21 @@ export function PatientDetailPage() {
                   <div className="bg-gradient-to-l from-emerald-500 to-emerald-600 p-3 text-white">
                     <p className="text-xs text-emerald-100">إجمالي المبلغ</p>
                     <p className="text-2xl font-bold mt-1">{totalAmount.toLocaleString()}</p>
-                    <p className="text-xs text-emerald-200">ر.س</p>
+                    <p className="text-xs text-emerald-200">ج.م</p>
                   </div>
                 </Card>
                 <Card className="shadow-sm overflow-hidden">
                   <div className="bg-gradient-to-l from-green-500 to-green-600 p-3 text-white">
                     <p className="text-xs text-green-100">المدفوع</p>
                     <p className="text-2xl font-bold mt-1">{totalPaid.toLocaleString()}</p>
-                    <p className="text-xs text-green-200">ر.س</p>
+                    <p className="text-xs text-green-200">ج.م</p>
                   </div>
                 </Card>
                 <Card className="shadow-sm overflow-hidden">
                   <div className="bg-gradient-to-l from-red-500 to-red-600 p-3 text-white">
                     <p className="text-xs text-red-100">المتبقي</p>
                     <p className="text-2xl font-bold mt-1">{totalRemaining.toLocaleString()}</p>
-                    <p className="text-xs text-red-200">ر.س</p>
+                    <p className="text-xs text-red-200">ج.م</p>
                   </div>
                 </Card>
               </div>
@@ -1013,8 +1162,8 @@ export function PatientDetailPage() {
                   </div>
                   <Progress value={paymentProgress} className="h-3" />
                   <div className="flex justify-between mt-2 text-xs text-muted-foreground">
-                    <span>المدفوع: {totalPaid.toLocaleString()} ر.س</span>
-                    <span>الإجمالي: {totalAmount.toLocaleString()} ر.س</span>
+                    <span>المدفوع: {totalPaid.toLocaleString()} ج.م</span>
+                    <span>الإجمالي: {totalAmount.toLocaleString()} ج.م</span>
                   </div>
                 </CardContent>
               </Card>
@@ -1038,9 +1187,9 @@ export function PatientDetailPage() {
                         <TableBody>
                           {(payments || []).map((p) => (
                             <TableRow key={p.id}>
-                              <TableCell className="font-medium">{p.amount?.toLocaleString()} ر.س</TableCell>
-                              <TableCell className="text-green-600">{p.paid?.toLocaleString()} ر.س</TableCell>
-                              <TableCell className="text-red-600">{p.remaining?.toLocaleString()} ر.س</TableCell>
+                              <TableCell className="font-medium">{p.amount?.toLocaleString()} ج.م</TableCell>
+                              <TableCell className="text-green-600">{p.paid?.toLocaleString()} ج.م</TableCell>
+                              <TableCell className="text-red-600">{p.remaining?.toLocaleString()} ج.م</TableCell>
                               <TableCell>{p.method === 'cash' ? 'نقدي' : p.method === 'card' ? 'بطاقة' : 'تحويل'}</TableCell>
                               <TableCell>
                                 <PaymentStatusBadge status={p.status} />
@@ -1054,6 +1203,228 @@ export function PatientDetailPage() {
                 </Card>
               )}
             </TabsContent>
+
+            {/* Quick Notes / Sticky Notes Tab */}
+            <TabsContent value="notes" className="mt-4 space-y-4">
+              {/* Add New Note */}
+              <Card className="shadow-sm">
+                <CardContent className="p-4">
+                  <div className="flex items-center gap-2 mb-3">
+                    <Plus className="w-4 h-4 text-emerald-600" />
+                    <p className="text-sm font-medium">إضافة ملاحظة جديدة</p>
+                  </div>
+                  <div className="space-y-3">
+                    <textarea
+                      className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 resize-none"
+                      rows={3}
+                      placeholder="اكتب ملاحظتك هنا..."
+                      value={newNoteContent}
+                      onChange={(e) => setNewNoteContent(e.target.value)}
+                    />
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-muted-foreground">اللون:</span>
+                        {(['yellow', 'green', 'blue', 'pink', 'purple'] as const).map((color) => {
+                          const colorMap: Record<string, { bg: string; ring: string; label: string }> = {
+                            yellow: { bg: 'bg-yellow-300 dark:bg-yellow-600', ring: 'ring-yellow-400', label: 'أصفر' },
+                            green: { bg: 'bg-green-300 dark:bg-green-600', ring: 'ring-green-400', label: 'أخضر' },
+                            blue: { bg: 'bg-blue-300 dark:bg-blue-600', ring: 'ring-blue-400', label: 'أزرق' },
+                            pink: { bg: 'bg-pink-300 dark:bg-pink-600', ring: 'ring-pink-400', label: 'وردي' },
+                            purple: { bg: 'bg-purple-300 dark:bg-purple-600', ring: 'ring-purple-400', label: 'بنفسجي' },
+                          }
+                          const c = colorMap[color]
+                          return (
+                            <button
+                              key={color}
+                              className={`w-6 h-6 rounded-full ${c.bg} transition-all ${
+                                newNoteColor === color ? `ring-2 ${c.ring} scale-110` : 'hover:scale-105'
+                              }`}
+                              title={c.label}
+                              onClick={() => setNewNoteColor(color)}
+                            />
+                          )
+                        })}
+                      </div>
+                      <Button
+                        size="sm"
+                        className="bg-emerald-600 hover:bg-emerald-700 gap-1.5"
+                        disabled={!newNoteContent.trim() || createNoteMutation.isPending}
+                        onClick={() => {
+                          createNoteMutation.mutate(
+                            { content: newNoteContent.trim(), color: newNoteColor },
+                            {
+                              onSuccess: () => {
+                                setNewNoteContent('')
+                                setNewNoteColor('yellow')
+                              },
+                            },
+                          )
+                        }}
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        إضافة
+                      </Button>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Notes Grid */}
+              {patientNotes.length === 0 ? (
+                <EmptyState icon={StickyNote} message="لا توجد ملاحظات سريعة" />
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {patientNotes.map((note: any) => {
+                    const noteColorMap: Record<string, { bg: string; border: string; header: string; text: string }> = {
+                      yellow: {
+                        bg: 'bg-yellow-50 dark:bg-yellow-900/20',
+                        border: 'border-yellow-200 dark:border-yellow-800',
+                        header: 'bg-yellow-100 dark:bg-yellow-900/30',
+                        text: 'text-yellow-800 dark:text-yellow-300',
+                      },
+                      green: {
+                        bg: 'bg-green-50 dark:bg-green-900/20',
+                        border: 'border-green-200 dark:border-green-800',
+                        header: 'bg-green-100 dark:bg-green-900/30',
+                        text: 'text-green-800 dark:text-green-300',
+                      },
+                      blue: {
+                        bg: 'bg-blue-50 dark:bg-blue-900/20',
+                        border: 'border-blue-200 dark:border-blue-800',
+                        header: 'bg-blue-100 dark:bg-blue-900/30',
+                        text: 'text-blue-800 dark:text-blue-300',
+                      },
+                      pink: {
+                        bg: 'bg-pink-50 dark:bg-pink-900/20',
+                        border: 'border-pink-200 dark:border-pink-800',
+                        header: 'bg-pink-100 dark:bg-pink-900/30',
+                        text: 'text-pink-800 dark:text-pink-300',
+                      },
+                      purple: {
+                        bg: 'bg-purple-50 dark:bg-purple-900/20',
+                        border: 'border-purple-200 dark:border-purple-800',
+                        header: 'bg-purple-100 dark:bg-purple-900/30',
+                        text: 'text-purple-800 dark:text-purple-300',
+                      },
+                    }
+                    const colors = noteColorMap[note.color] || noteColorMap.yellow
+                    const isEditing = editingNoteId === note.id
+
+                    return (
+                      <Card
+                        key={note.id}
+                        className={`shadow-sm border-2 ${colors.border} ${colors.bg} transition-all hover:shadow-md ${
+                          note.isPinned ? 'ring-2 ring-emerald-400 dark:ring-emerald-600' : ''
+                        }`}
+                      >
+                        {/* Note Header */}
+                        <div className={`flex items-center justify-between px-4 py-2 ${colors.header} rounded-t-lg`}>
+                          <div className="flex items-center gap-2">
+                            {note.isPinned && (
+                              <Pin className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 fill-current" />
+                            )}
+                            <span className="text-xs text-muted-foreground">
+                              {new Date(note.createdAt).toLocaleDateString('ar', { month: 'short', day: 'numeric' })}
+                              {note.createdAt !== note.updatedAt && ' • معدّل'}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className={`h-6 w-6 p-0 ${note.isPinned ? 'text-emerald-600' : 'text-muted-foreground'}`}
+                              title={note.isPinned ? 'إلغاء التثبيت' : 'تثبيت'}
+                              onClick={() => {
+                                updateNoteMutation.mutate({
+                                  id: note.id,
+                                  data: { isPinned: !note.isPinned },
+                                })
+                              }}
+                            >
+                              <Pin className="w-3.5 h-3.5" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground"
+                              title="تعديل"
+                              onClick={() => {
+                                if (isEditing) {
+                                  // Save
+                                  updateNoteMutation.mutate(
+                                    { id: note.id, data: { content: editingNoteContent } },
+                                    { onSuccess: () => setEditingNoteId(null) },
+                                  )
+                                } else {
+                                  setEditingNoteId(note.id)
+                                  setEditingNoteContent(note.content)
+                                }
+                              }}
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-6 w-6 p-0 text-red-500 hover:text-red-700"
+                              title="حذف"
+                              onClick={() => {
+                                if (confirm('هل أنت متأكد من حذف هذه الملاحظة؟')) {
+                                  deleteNoteMutation.mutate(note.id)
+                                }
+                              }}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </Button>
+                          </div>
+                        </div>
+                        {/* Note Content */}
+                        <CardContent className="p-4">
+                          {isEditing ? (
+                            <div className="space-y-2">
+                              <textarea
+                                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 resize-none"
+                                rows={3}
+                                value={editingNoteContent}
+                                onChange={(e) => setEditingNoteContent(e.target.value)}
+                                autoFocus
+                              />
+                              <div className="flex items-center gap-2 justify-end">
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-7 text-xs"
+                                  onClick={() => setEditingNoteId(null)}
+                                >
+                                  إلغاء
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  className="h-7 bg-emerald-600 hover:bg-emerald-700 text-xs gap-1"
+                                  disabled={!editingNoteContent.trim() || updateNoteMutation.isPending}
+                                  onClick={() => {
+                                    updateNoteMutation.mutate(
+                                      { id: note.id, data: { content: editingNoteContent } },
+                                      { onSuccess: () => setEditingNoteId(null) },
+                                    )
+                                  }}
+                                >
+                                  <CheckCircle className="w-3 h-3" />
+                                  حفظ
+                                </Button>
+                              </div>
+                            </div>
+                          ) : (
+                            <p className={`text-sm whitespace-pre-wrap ${colors.text}`}>{note.content}</p>
+                          )}
+                        </CardContent>
+                      </Card>
+                    )
+                  })}
+                </div>
+              )}
+            </TabsContent>
+
           </Tabs>
         </div>
       </div>

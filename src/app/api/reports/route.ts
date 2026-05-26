@@ -73,9 +73,9 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({
           chartData,
           summary: {
-            'إجمالي الإيرادات': totalIncome.toLocaleString() + ' ر.س',
-            'إجمالي المصروفات': totalExpenses.toLocaleString() + ' ر.س',
-            'صافي الربح': (totalIncome - totalExpenses).toLocaleString() + ' ر.س',
+            'إجمالي الإيرادات': totalIncome.toLocaleString() + ' ج.م',
+            'إجمالي المصروفات': totalExpenses.toLocaleString() + ' ج.م',
+            'صافي الربح': (totalIncome - totalExpenses).toLocaleString() + ' ج.م',
             'عدد المدفوعات': payments.length,
           },
         })
@@ -129,9 +129,9 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({
           chartData,
           summary: {
-            'إجمالي الإيرادات': totalIncome.toLocaleString() + ' ر.س',
-            'إجمالي المصروفات': totalExpenses.toLocaleString() + ' ر.س',
-            'صافي الربح': (totalIncome - totalExpenses).toLocaleString() + ' ر.س',
+            'إجمالي الإيرادات': totalIncome.toLocaleString() + ' ج.م',
+            'إجمالي المصروفات': totalExpenses.toLocaleString() + ' ج.م',
+            'صافي الربح': (totalIncome - totalExpenses).toLocaleString() + ' ج.م',
             'عدد المدفوعات': payments.length,
           },
         })
@@ -206,7 +206,7 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({
           chartData,
           summary: {
-            'إجمالي المصروفات': totalExpenses.toLocaleString() + ' ر.س',
+            'إجمالي المصروفات': totalExpenses.toLocaleString() + ' ج.م',
             'عدد المعاملات': expenses.length,
           },
         })

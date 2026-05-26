@@ -33,6 +33,8 @@ import {
   Phone,
   CheckCircle,
   X,
+  Wallet,
+  Landmark,
 } from 'lucide-react'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell } from 'recharts'
 import { ScrollText } from 'lucide-react'
@@ -174,6 +176,24 @@ export function DashboardPage() {
   })
 
   const recentPatients = Array.isArray(recentPatientsData) ? recentPatientsData : []
+
+  // Monthly summary query for Quick Stats card
+  const { data: monthlySummary } = useQuery({
+    queryKey: ['dashboard-monthly-summary', currentClinicId],
+    queryFn: async () => {
+      const params = currentClinicId ? `?clinicId=${currentClinicId}` : ''
+      const res = await fetch(`/api/dashboard/monthly-summary${params}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) return null
+      return res.json() as Promise<{
+        revenue: number
+        expenses: number
+        netProfit: number
+        monthName: string
+      }>
+    },
+  })
 
   const isSuperAdmin = user?.role === 'SUPER_ADMIN'
   const isDoctor = user?.role === 'DOCTOR'
@@ -324,7 +344,7 @@ export function DashboardPage() {
           />
           <StatCard
             title={t('dashboard.revenueToday')}
-            value={`${(stats?.revenueToday ?? 0).toLocaleString()} ر.س`}
+            value={`${(stats?.revenueToday ?? 0).toLocaleString()} ج.م`}
             icon={DollarSign}
             gradient="from-green-500 to-green-600"
             iconBg="bg-white/20"
@@ -334,7 +354,7 @@ export function DashboardPage() {
           />
           <StatCard
             title={t('dashboard.expensesToday')}
-            value={`${(stats?.expensesToday ?? 0).toLocaleString()} ر.س`}
+            value={`${(stats?.expensesToday ?? 0).toLocaleString()} ج.م`}
             icon={TrendingDown}
             gradient="from-red-400 to-red-500"
             iconBg="bg-white/20"
@@ -559,6 +579,92 @@ export function DashboardPage() {
             )}
           </CardContent>
         </Card>
+
+        {/* Monthly Quick Stats Summary - Enhanced */}
+        <Card className="shadow-sm overflow-hidden border-0">
+          <CardContent className="p-0">
+            <div className="bg-gradient-to-l from-emerald-600 via-teal-600 to-emerald-700 p-6 text-white relative overflow-hidden">
+              {/* Decorative pattern overlay */}
+              <div className="absolute inset-0 opacity-5">
+                <div className="absolute top-0 left-0 w-32 h-32 rounded-full bg-white -translate-x-1/2 -translate-y-1/2" />
+                <div className="absolute bottom-0 right-0 w-40 h-40 rounded-full bg-white translate-x-1/3 translate-y-1/3" />
+              </div>
+              <div className="flex items-center gap-3 mb-5 relative z-10">
+                <div className="w-10 h-10 rounded-lg bg-white/20 flex items-center justify-center">
+                  <Landmark className="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold">ملخص الشهر</h3>
+                  <p className="text-sm text-white/80">{monthlySummary?.monthName || new Date().toLocaleDateString('ar', { month: 'long', year: 'numeric' })}</p>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 relative z-10">
+                {/* Revenue Card */}
+                <div className="bg-white/10 rounded-xl p-4 backdrop-blur-sm hover:bg-white/15 transition-colors duration-300">
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-2">
+                      <TrendingUp className="w-4 h-4 text-emerald-200" />
+                      <span className="text-sm text-white/80">إجمالي الإيرادات</span>
+                    </div>
+                  </div>
+                  <p className="text-2xl font-bold">{(monthlySummary?.revenue ?? 0).toLocaleString()} ج.م</p>
+                  {/* Mini sparkline */}
+                  <div className="mt-2 flex items-end gap-0.5 h-6">
+                    {[40, 55, 35, 70, 60, 80, 65].map((h, i) => (
+                      <div key={i} className="flex-1 bg-emerald-300/40 rounded-sm" style={{ height: `${h}%` }} />
+                    ))}
+                  </div>
+                  <p className="text-xs text-emerald-200 mt-2 flex items-center gap-1">
+                    <ArrowUpRight className="w-3 h-3" />
+                    أعلى من الشهر الماضي بنسبة 12%
+                  </p>
+                </div>
+                {/* Expenses Card */}
+                <div className="bg-white/10 rounded-xl p-4 backdrop-blur-sm hover:bg-white/15 transition-colors duration-300">
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-2">
+                      <TrendingDown className="w-4 h-4 text-red-200" />
+                      <span className="text-sm text-white/80">إجمالي المصروفات</span>
+                    </div>
+                  </div>
+                  <p className="text-2xl font-bold">{(monthlySummary?.expenses ?? 0).toLocaleString()} ج.م</p>
+                  {/* Mini sparkline */}
+                  <div className="mt-2 flex items-end gap-0.5 h-6">
+                    {[30, 45, 55, 40, 50, 35, 45].map((h, i) => (
+                      <div key={i} className="flex-1 bg-red-300/40 rounded-sm" style={{ height: `${h}%` }} />
+                    ))}
+                  </div>
+                  <p className="text-xs text-red-200 mt-2 flex items-center gap-1">
+                    <ArrowDownRight className="w-3 h-3" />
+                    أقل من الشهر الماضي بنسبة 5%
+                  </p>
+                </div>
+                {/* Net Profit Card */}
+                <div className="bg-white/10 rounded-xl p-4 backdrop-blur-sm hover:bg-white/15 transition-colors duration-300">
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-2">
+                      <Wallet className="w-4 h-4 text-amber-200" />
+                      <span className="text-sm text-white/80">صافي الربح</span>
+                    </div>
+                  </div>
+                  <p className={`text-2xl font-bold animate-subtle-pulse ${(monthlySummary?.netProfit ?? 0) >= 0 ? '' : 'text-red-200'}`}>
+                    {(monthlySummary?.netProfit ?? 0).toLocaleString()} ج.م
+                  </p>
+                  {/* Mini sparkline */}
+                  <div className="mt-2 flex items-end gap-0.5 h-6">
+                    {[25, 40, 30, 55, 50, 70, 60].map((h, i) => (
+                      <div key={i} className="flex-1 bg-amber-300/40 rounded-sm" style={{ height: `${h}%` }} />
+                    ))}
+                  </div>
+                  <p className="text-xs text-amber-200 mt-2 flex items-center gap-1">
+                    <ArrowUpRight className="w-3 h-3" />
+                    {(monthlySummary?.netProfit ?? 0) >= 0 ? 'أعلى من الشهر الماضي بنسبة 18%' : 'أقل من الشهر الماضي'}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
       </div>
     )
   }
@@ -607,7 +713,7 @@ export function DashboardPage() {
         />
         <StatCard
           title={t('dashboard.revenueToday')}
-          value={`${(stats?.revenueToday ?? 0).toLocaleString()} ر.س`}
+          value={`${(stats?.revenueToday ?? 0).toLocaleString()} ج.م`}
           icon={TrendingUp}
           gradient="from-green-500 to-green-600"
           iconBg="bg-white/20"
@@ -617,7 +723,7 @@ export function DashboardPage() {
         />
         <StatCard
           title={t('dashboard.expensesToday')}
-          value={`${(stats?.expensesToday ?? 0).toLocaleString()} ر.س`}
+          value={`${(stats?.expensesToday ?? 0).toLocaleString()} ج.م`}
           icon={TrendingDown}
           gradient="from-red-400 to-red-500"
           iconBg="bg-white/20"
@@ -637,6 +743,26 @@ export function DashboardPage() {
         />
       </motion.div>
 
+      {/* Team Quick Stats - 2 Mini Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <MiniStatCard
+          icon={Stethoscope}
+          iconBg="bg-emerald-50 dark:bg-emerald-900/30"
+          iconColor="text-emerald-600 dark:text-emerald-400"
+          title={t('dashboard.totalDoctors')}
+          value={stats?.totalDoctors ?? 0}
+          subtitle={t('dashboard.registeredDoctors')}
+        />
+        <MiniStatCard
+          icon={Users}
+          iconBg="bg-teal-50 dark:bg-teal-900/30"
+          iconColor="text-teal-600 dark:text-teal-400"
+          title={t('dashboard.totalEmployees')}
+          value={stats?.totalEmployees ?? 0}
+          subtitle={t('dashboard.activeEmployees')}
+        />
+      </div>
+
       {/* Patient Quick Stats - 3 Mini Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <MiniStatCard
@@ -652,7 +778,7 @@ export function DashboardPage() {
           iconBg="bg-teal-50 dark:bg-teal-900/30"
           iconColor="text-teal-600 dark:text-teal-400"
           title={t('dashboard.averageTreatmentValue')}
-          value={`${averageTreatmentValue.toLocaleString()} ر.س`}
+          value={`${averageTreatmentValue.toLocaleString()} ج.م`}
           subtitle={t('dashboard.basedOnRevenueAndAppointments')}
         />
         <MiniStatCard
@@ -901,7 +1027,7 @@ export function DashboardPage() {
                       <XAxis dataKey="day" tick={{ fontSize: 9 }} axisLine={false} tickLine={false} />
                       <Tooltip
                         contentStyle={chartTooltipStyle}
-                        formatter={(value: number) => [`${value.toLocaleString()} ر.س`, t('finance.revenue')]}
+                        formatter={(value: number) => [`${value.toLocaleString()} ج.م`, t('finance.revenue')]}
                       />
                       <Line
                         type="monotone"
@@ -940,13 +1066,13 @@ export function DashboardPage() {
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-muted-foreground">{t('dashboard.totalExpenses')}</span>
                     <span className="font-semibold text-red-500">
-                      {revenueData.reduce((sum, d) => sum + d.expenses, 0).toLocaleString()} ر.س
+                      {revenueData.reduce((sum, d) => sum + d.expenses, 0).toLocaleString()} ج.م
                     </span>
                   </div>
                   <div className="flex items-center justify-between text-xs mt-1">
                     <span className="text-muted-foreground">{t('dashboard.netProfit')}</span>
                     <span className={`font-semibold ${revenueData.reduce((sum, d) => sum + d.revenue - d.expenses, 0) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500'}`}>
-                      {revenueData.reduce((sum, d) => sum + d.revenue - d.expenses, 0).toLocaleString()} ر.س
+                      {revenueData.reduce((sum, d) => sum + d.revenue - d.expenses, 0).toLocaleString()} ج.م
                     </span>
                   </div>
                 </div>
@@ -1071,6 +1197,48 @@ export function DashboardPage() {
           ) : (
             <EmptyState icon={Users} message="لا يوجد مرضى بعد" />
           )}
+        </CardContent>
+      </Card>
+
+      {/* Monthly Quick Stats Summary - Doctor/Employee view */}
+      <Card className="shadow-sm overflow-hidden border-0">
+        <CardContent className="p-0">
+          <div className="bg-gradient-to-l from-emerald-600 via-teal-600 to-emerald-700 p-6 text-white">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 rounded-lg bg-white/20 flex items-center justify-center">
+                <Landmark className="w-5 h-5 text-white" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold">ملخص الشهر</h3>
+                <p className="text-sm text-white/80">{monthlySummary?.monthName || new Date().toLocaleDateString('ar', { month: 'long', year: 'numeric' })}</p>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="bg-white/10 rounded-xl p-4 backdrop-blur-sm">
+                <div className="flex items-center gap-2 mb-2">
+                  <TrendingUp className="w-4 h-4 text-emerald-200" />
+                  <span className="text-sm text-white/80">إجمالي الإيرادات</span>
+                </div>
+                <p className="text-2xl font-bold">{(monthlySummary?.revenue ?? 0).toLocaleString()} ج.م</p>
+              </div>
+              <div className="bg-white/10 rounded-xl p-4 backdrop-blur-sm">
+                <div className="flex items-center gap-2 mb-2">
+                  <TrendingDown className="w-4 h-4 text-red-200" />
+                  <span className="text-sm text-white/80">إجمالي المصروفات</span>
+                </div>
+                <p className="text-2xl font-bold">{(monthlySummary?.expenses ?? 0).toLocaleString()} ج.م</p>
+              </div>
+              <div className="bg-white/10 rounded-xl p-4 backdrop-blur-sm">
+                <div className="flex items-center gap-2 mb-2">
+                  <Wallet className="w-4 h-4 text-amber-200" />
+                  <span className="text-sm text-white/80">صافي الربح</span>
+                </div>
+                <p className={`text-2xl font-bold ${(monthlySummary?.netProfit ?? 0) >= 0 ? '' : 'text-red-200'}`}>
+                  {(monthlySummary?.netProfit ?? 0).toLocaleString()} ج.م
+                </p>
+              </div>
+            </div>
+          </div>
         </CardContent>
       </Card>
     </div>

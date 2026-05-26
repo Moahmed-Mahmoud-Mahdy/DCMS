@@ -120,15 +120,15 @@ export function InvoiceTemplate({
         <div className="bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/50 dark:border-emerald-800/30 rounded-lg p-4 space-y-2.5">
           <div className="flex items-center justify-between py-0.5">
             <span className="text-sm text-muted-foreground">المبلغ الإجمالي</span>
-            <span className="text-sm font-bold">{amount.toLocaleString()} ر.س</span>
+            <span className="text-sm font-bold">{amount.toLocaleString()} ج.م</span>
           </div>
           <div className="flex items-center justify-between py-0.5">
             <span className="text-sm text-muted-foreground">المدفوع</span>
-            <span className="text-sm font-bold text-green-600 dark:text-green-400">{paid.toLocaleString()} ر.س</span>
+            <span className="text-sm font-bold text-green-600 dark:text-green-400">{paid.toLocaleString()} ج.م</span>
           </div>
           <div className="flex items-center justify-between py-0.5 border-t border-emerald-200/50 dark:border-emerald-800/20 pt-2">
             <span className="text-sm text-muted-foreground">المتبقي</span>
-            <span className="text-sm font-bold text-red-600 dark:text-red-400">{remaining.toLocaleString()} ر.س</span>
+            <span className="text-sm font-bold text-red-600 dark:text-red-400">{remaining.toLocaleString()} ج.م</span>
           </div>
         </div>
 

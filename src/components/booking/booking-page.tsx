@@ -385,7 +385,7 @@ export function BookingPage() {
                           <div className="flex items-center gap-3 mt-3">
                             <div className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
                               <DollarSign className="w-3.5 h-3.5" />
-                              <span className="text-sm font-bold">{service.price} ر.س</span>
+                              <span className="text-sm font-bold">{service.price} ج.م</span>
                             </div>
                             <div className="flex items-center gap-1 text-muted-foreground">
                               <Timer className="w-3.5 h-3.5" />
@@ -468,7 +468,7 @@ export function BookingPage() {
                     <div className="flex items-center gap-2">
                       <DollarSign className="w-4 h-4 text-emerald-500" />
                       <span className="text-muted-foreground">السعر:</span>
-                      <span className="font-bold text-emerald-700 dark:text-emerald-400">{selectedService?.price} ر.س</span>
+                      <span className="font-bold text-emerald-700 dark:text-emerald-400">{selectedService?.price} ج.م</span>
                     </div>
                     <div className="flex items-center gap-2">
                       <CalendarDays className="w-4 h-4 text-emerald-500" />

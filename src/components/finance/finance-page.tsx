@@ -189,7 +189,7 @@ export function FinancePage() {
                   <span>إجمالي</span>
                 </div>
               </div>
-              <p className="text-3xl font-bold">{(financeStats?.summary.totalPayments || 0).toLocaleString()} ر.س</p>
+              <p className="text-3xl font-bold">{(financeStats?.summary.totalPayments || 0).toLocaleString()} ج.م</p>
               <p className="text-sm text-white/80 mt-1">{t('finance.totalRevenue')}</p>
             </div>
           </CardContent>
@@ -206,7 +206,7 @@ export function FinancePage() {
                   <span>↑ مدفوع</span>
                 </div>
               </div>
-              <p className="text-3xl font-bold">{(financeStats?.summary.totalPaid || 0).toLocaleString()} ر.س</p>
+              <p className="text-3xl font-bold">{(financeStats?.summary.totalPaid || 0).toLocaleString()} ج.م</p>
               <p className="text-sm text-white/80 mt-1">{t('finance.paid')}</p>
             </div>
           </CardContent>
@@ -223,7 +223,7 @@ export function FinancePage() {
                   <span>{t('finance.remaining')}</span>
                 </div>
               </div>
-              <p className="text-3xl font-bold">{(financeStats?.summary.totalRemaining || 0).toLocaleString()} ر.س</p>
+              <p className="text-3xl font-bold">{(financeStats?.summary.totalRemaining || 0).toLocaleString()} ج.م</p>
               <p className="text-sm text-white/80 mt-1">{t('finance.remaining')}</p>
             </div>
           </CardContent>
@@ -240,12 +240,18 @@ export function FinancePage() {
                   <span>↓ مصروفات</span>
                 </div>
               </div>
-              <p className="text-3xl font-bold">{(financeStats?.summary.totalExpenses || 0).toLocaleString()} ر.س</p>
+              <p className="text-3xl font-bold">{(financeStats?.summary.totalExpenses || 0).toLocaleString()} ج.م</p>
               <p className="text-sm text-white/80 mt-1">{t('finance.totalExpenses')}</p>
             </div>
           </CardContent>
         </Card>
       </div>
+
+      {/* Financial Health Score Card */}
+      <FinancialHealthScore
+        revenue={financeStats?.summary.totalPayments || 0}
+        expenses={financeStats?.summary.totalExpenses || 0}
+      />
 
       {/* Charts Section */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -267,8 +273,8 @@ export function FinancePage() {
                   <Tooltip
                     contentStyle={chartTooltipStyle}
                     formatter={(value: number, name: string) => {
-                      if (name === 'revenue') return [`${value.toLocaleString()} ر.س`, 'الإيرادات']
-                      return [`${value.toLocaleString()} ر.س`, 'المصروفات']
+                      if (name === 'revenue') return [`${value.toLocaleString()} ج.م`, 'الإيرادات']
+                      return [`${value.toLocaleString()} ج.م`, 'المصروفات']
                     }}
                   />
                   <Bar dataKey="revenue" fill="#10b981" radius={[4, 4, 0, 0]} name="revenue" />
@@ -326,7 +332,7 @@ export function FinancePage() {
                       <Tooltip
                         contentStyle={chartTooltipStyle}
                         formatter={(value: number, name: string, props: any) => [
-                          `${value} عملية - ${props.payload.total.toLocaleString()} ر.س`,
+                          `${value} عملية - ${props.payload.total.toLocaleString()} ج.م`,
                           name
                         ]}
                       />
@@ -358,7 +364,7 @@ export function FinancePage() {
                               </div>
                             </div>
                             <div className="text-left">
-                              <p className="text-xs font-bold">{m.total.toLocaleString()} ر.س</p>
+                              <p className="text-xs font-bold">{m.total.toLocaleString()} ج.م</p>
                               <p className="text-[10px] text-muted-foreground">{pct}%</p>
                             </div>
                           </div>
@@ -442,6 +448,119 @@ export function FinancePage() {
       </>
       )}
     </div>
+  )
+}
+
+// ==========================================
+// Financial Health Score Card
+// ==========================================
+
+function FinancialHealthScore({ revenue, expenses }: { revenue: number; expenses: number }) {
+  // Score calculation:
+  // 100% = expenses < 30% of revenue (excellent)
+  // 50% = expenses = 60% of revenue (moderate)
+  // Linear interpolation between thresholds
+  const expenseRatio = revenue > 0 ? (expenses / revenue) * 100 : 0
+  let score: number
+  if (expenseRatio <= 30) {
+    score = 100
+  } else if (expenseRatio >= 80) {
+    score = 15
+  } else if (expenseRatio <= 60) {
+    // Interpolate from 100 (at 30%) to 50 (at 60%)
+    score = Math.round(100 - ((expenseRatio - 30) / 30) * 50)
+  } else {
+    // Interpolate from 50 (at 60%) to 15 (at 80%)
+    score = Math.round(50 - ((expenseRatio - 60) / 20) * 35)
+  }
+  score = Math.max(0, Math.min(100, score))
+
+  // Color based on score
+  const getColor = (s: number) => {
+    if (s >= 75) return { stroke: '#10b981', text: 'text-emerald-600 dark:text-emerald-400', label: 'ممتاز', bg: 'bg-emerald-50 dark:bg-emerald-900/20' }
+    if (s >= 50) return { stroke: '#f59e0b', text: 'text-amber-600 dark:text-amber-400', label: 'متوسط', bg: 'bg-amber-50 dark:bg-amber-900/20' }
+    return { stroke: '#ef4444', text: 'text-red-600 dark:text-red-400', label: 'يحتاج انتباه', bg: 'bg-red-50 dark:bg-red-900/20' }
+  }
+
+  const colorInfo = getColor(score)
+
+  // SVG circular gauge
+  const radius = 54
+  const circumference = 2 * Math.PI * radius
+  const offset = circumference - (score / 100) * circumference
+
+  const getExplanation = () => {
+    if (score >= 75) return 'العيادة في وضع مالي ممتاز. المصروفات أقل من 40% من الإيرادات، مما يعني هوامش ربح صحية.'
+    if (score >= 50) return 'الوضع المالي متوسط. المصروفات تمثل نسبة معقولة من الإيرادات، لكن يمكن تحسين الهوامش.'
+    return 'الوضع المالي يحتاج انتباه. المصروفات مرتفعة مقارنة بالإيرادات. يُنصح بمراجعة النفقات وزيادة الإيرادات.'
+  }
+
+  return (
+    <Card className="shadow-sm border-0 overflow-hidden">
+      <CardContent className="p-0">
+        <div className="flex flex-col sm:flex-row items-center gap-6 p-6">
+          {/* Circular gauge */}
+          <div className="relative shrink-0">
+            <svg width="130" height="130" viewBox="0 0 130 130" className="-rotate-90">
+              {/* Background circle */}
+              <circle
+                cx="65"
+                cy="65"
+                r={radius}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="8"
+                className="text-gray-100 dark:text-gray-800"
+              />
+              {/* Progress circle */}
+              <circle
+                cx="65"
+                cy="65"
+                r={radius}
+                fill="none"
+                stroke={colorInfo.stroke}
+                strokeWidth="8"
+                strokeLinecap="round"
+                strokeDasharray={circumference}
+                strokeDashoffset={offset}
+                className="transition-all duration-1000 ease-out"
+              />
+            </svg>
+            {/* Center text */}
+            <div className="absolute inset-0 flex flex-col items-center justify-center">
+              <span className={`text-3xl font-bold ${colorInfo.text}`}>{score}</span>
+              <span className="text-[10px] text-muted-foreground">من 100</span>
+            </div>
+          </div>
+
+          {/* Text info */}
+          <div className="flex-1 text-center sm:text-right">
+            <div className="flex items-center gap-2 justify-center sm:justify-start mb-2">
+              <Shield className="w-5 h-5 text-emerald-600" />
+              <h3 className="text-lg font-bold">التقييم المالي</h3>
+            </div>
+            <div className="flex items-center gap-2 justify-center sm:justify-start mb-3">
+              <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold ${colorInfo.bg} ${colorInfo.text}`}>
+                {colorInfo.label}
+              </span>
+            </div>
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              {getExplanation()}
+            </p>
+            <div className="flex items-center gap-4 mt-3 justify-center sm:justify-start">
+              <div className="text-xs text-muted-foreground">
+                <span>نسبة المصروفات: </span>
+                <span className={`font-bold ${colorInfo.text}`}>{expenseRatio.toFixed(1)}%</span>
+              </div>
+              <div className="text-xs text-muted-foreground">
+                <span>هامش الربح: </span>
+                <span className="font-bold text-emerald-600 dark:text-emerald-400">{(100 - expenseRatio).toFixed(1)}%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
   )
 }
 
@@ -570,9 +689,9 @@ function PaymentsTab() {
                           {p.patient?.name || '-'}
                         </div>
                       </TableCell>
-                      <TableCell className="font-semibold">{p.amount?.toLocaleString()} ر.س</TableCell>
-                      <TableCell className="text-green-600 dark:text-green-400 font-medium">{p.paid?.toLocaleString()} ر.س</TableCell>
-                      <TableCell className="text-red-600 dark:text-red-400 font-medium">{p.remaining?.toLocaleString()} ر.س</TableCell>
+                      <TableCell className="font-semibold">{p.amount?.toLocaleString()} ج.م</TableCell>
+                      <TableCell className="text-green-600 dark:text-green-400 font-medium">{p.paid?.toLocaleString()} ج.م</TableCell>
+                      <TableCell className="text-red-600 dark:text-red-400 font-medium">{p.remaining?.toLocaleString()} ج.م</TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1.5">
                           {p.method === 'cash' ? <Banknote className="w-3.5 h-3.5 text-emerald-500" /> :
@@ -725,7 +844,7 @@ function ReceiptDialog({ payment, open, onOpenChange }: {
 
   const handleShare = useCallback(() => {
     if (!payment) return
-    const text = `إيصال دفع - ${receiptNumber}\nالمريض: ${payment.patient?.name || '-'}\nالمبلغ: ${payment.amount?.toLocaleString()} ر.س\nالمدفوع: ${payment.paid?.toLocaleString()} ر.س\nالتاريخ: ${dateStr}`
+    const text = `إيصال دفع - ${receiptNumber}\nالمريض: ${payment.patient?.name || '-'}\nالمبلغ: ${payment.amount?.toLocaleString()} ج.م\nالمدفوع: ${payment.paid?.toLocaleString()} ج.م\nالتاريخ: ${dateStr}`
     if (navigator.share) {
       navigator.share({ title: `إيصال ${receiptNumber}`, text }).catch(() => {})
     } else {
@@ -967,7 +1086,7 @@ function PaymentFormDialog({ open, onOpenChange, onSubmit, isPending }: {
                   <SelectItem key={s.id} value={s.id}>
                     <div className="flex items-center justify-between gap-3 w-full">
                       <span>{s.name}</span>
-                      <span className="text-xs text-emerald-600 font-semibold">{s.price?.toLocaleString()} ر.س</span>
+                      <span className="text-xs text-emerald-600 font-semibold">{s.price?.toLocaleString()} ج.م</span>
                     </div>
                   </SelectItem>
                 ))}
@@ -987,7 +1106,7 @@ function PaymentFormDialog({ open, onOpenChange, onSubmit, isPending }: {
                         {selectedService.duration} دقيقة
                       </span>
                     )}
-                    <span className="font-bold text-emerald-600">{selectedService.price?.toLocaleString()} ر.س</span>
+                    <span className="font-bold text-emerald-600">{selectedService.price?.toLocaleString()} ج.م</span>
                   </div>
                 </div>
               </div>
@@ -1006,7 +1125,7 @@ function PaymentFormDialog({ open, onOpenChange, onSubmit, isPending }: {
                   dir="ltr"
                   placeholder="0"
                 />
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">ر.س</span>
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">ج.م</span>
               </div>
             </div>
             <div className="space-y-2">
@@ -1019,7 +1138,7 @@ function PaymentFormDialog({ open, onOpenChange, onSubmit, isPending }: {
                   dir="ltr"
                   placeholder="0"
                 />
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">ر.س</span>
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">ج.م</span>
               </div>
             </div>
           </div>
@@ -1028,7 +1147,7 @@ function PaymentFormDialog({ open, onOpenChange, onSubmit, isPending }: {
           {form.amount > 0 && (
             <div className="flex items-center justify-between p-2 rounded-lg bg-orange-50 dark:bg-orange-900/15 border border-orange-200 dark:border-orange-800">
               <span className="text-xs text-orange-600 dark:text-orange-400">المتبقي</span>
-              <span className="text-sm font-bold text-orange-600 dark:text-orange-400">{(form.amount - form.paid).toLocaleString()} ر.س</span>
+              <span className="text-sm font-bold text-orange-600 dark:text-orange-400">{(form.amount - form.paid).toLocaleString()} ج.م</span>
             </div>
           )}
 
@@ -1217,7 +1336,7 @@ function ExpensesTab() {
         <Card className="overflow-hidden border-0 shadow-sm">
           <CardContent className="p-0">
             <div className="bg-gradient-to-br from-red-400 to-red-500 p-4 text-white">
-              <p className="text-2xl font-bold">{expenseStats.totalExpenses.toLocaleString()} ر.س</p>
+              <p className="text-2xl font-bold">{expenseStats.totalExpenses.toLocaleString()} ج.م</p>
               <p className="text-sm text-white/80">{t('expenses.totalExpenses')}</p>
             </div>
           </CardContent>
@@ -1225,7 +1344,7 @@ function ExpensesTab() {
         <Card className="overflow-hidden border-0 shadow-sm">
           <CardContent className="p-0">
             <div className="bg-gradient-to-br from-orange-400 to-orange-500 p-4 text-white">
-              <p className="text-2xl font-bold">{expenseStats.thisMonthTotal.toLocaleString()} ر.س</p>
+              <p className="text-2xl font-bold">{expenseStats.thisMonthTotal.toLocaleString()} ج.م</p>
               <p className="text-sm text-white/80">{t('expenses.thisMonth')}</p>
             </div>
           </CardContent>
@@ -1233,7 +1352,7 @@ function ExpensesTab() {
         <Card className="overflow-hidden border-0 shadow-sm">
           <CardContent className="p-0">
             <div className="bg-gradient-to-br from-amber-400 to-amber-500 p-4 text-white">
-              <p className="text-2xl font-bold">{Math.round(expenseStats.dailyAvg).toLocaleString()} ر.س</p>
+              <p className="text-2xl font-bold">{Math.round(expenseStats.dailyAvg).toLocaleString()} ج.م</p>
               <p className="text-sm text-white/80">{t('expenses.averageDaily')}</p>
             </div>
           </CardContent>
@@ -1344,7 +1463,7 @@ function ExpensesTab() {
                   const CatIcon = getCategoryIcon(cat)
                   return (
                     <TableRow key={e.id} className={idx % 2 === 1 ? 'bg-muted/30' : ''}>
-                      <TableCell className="font-medium text-red-600 dark:text-red-400">{e.amount?.toLocaleString()} ر.س</TableCell>
+                      <TableCell className="font-medium text-red-600 dark:text-red-400">{e.amount?.toLocaleString()} ج.م</TableCell>
                       <TableCell>
                         <span className={`inline-flex items-center gap-1.5 text-xs px-2 py-1 rounded-full font-medium ${getCategoryColor(cat)}`}>
                           <CatIcon className="w-3 h-3" />
@@ -1601,10 +1720,10 @@ function CashboxTab() {
                 {(cashboxes || []).map((c: any, idx: number) => (
                   <TableRow key={c.id} className={idx % 2 === 1 ? 'bg-muted/30' : ''}>
                     <TableCell>{c.date ? new Date(c.date).toLocaleDateString('ar') : '-'}</TableCell>
-                    <TableCell>{c.openingBalance?.toLocaleString()} ر.س</TableCell>
-                    <TableCell className="text-green-600 dark:text-green-400">{c.totalIncome?.toLocaleString()} ر.س</TableCell>
-                    <TableCell className="text-red-600 dark:text-red-400">{c.totalExpense?.toLocaleString()} ر.س</TableCell>
-                    <TableCell>{c.closingBalance?.toLocaleString() || '-'} ر.س</TableCell>
+                    <TableCell>{c.openingBalance?.toLocaleString()} ج.م</TableCell>
+                    <TableCell className="text-green-600 dark:text-green-400">{c.totalIncome?.toLocaleString()} ج.م</TableCell>
+                    <TableCell className="text-red-600 dark:text-red-400">{c.totalExpense?.toLocaleString()} ج.م</TableCell>
+                    <TableCell>{c.closingBalance?.toLocaleString() || '-'} ج.م</TableCell>
                     <TableCell>
                       {c.isClosed ? (
                         <Badge variant="secondary" className="gap-1">
@@ -1636,19 +1755,19 @@ function CashboxTab() {
             <div className="space-y-3 p-4 rounded-lg bg-muted/50">
               <div className="flex items-center justify-between text-sm">
                 <span className="text-muted-foreground">رصيد الافتتاح</span>
-                <span className="font-semibold">{todayOpening.toLocaleString()} ر.س</span>
+                <span className="font-semibold">{todayOpening.toLocaleString()} ج.م</span>
               </div>
               <div className="flex items-center justify-between text-sm">
                 <span className="text-muted-foreground">إجمالي الإيرادات</span>
-                <span className="font-semibold text-green-600 dark:text-green-400">+{todayIncome.toLocaleString()} ر.س</span>
+                <span className="font-semibold text-green-600 dark:text-green-400">+{todayIncome.toLocaleString()} ج.م</span>
               </div>
               <div className="flex items-center justify-between text-sm">
                 <span className="text-muted-foreground">إجمالي المصروفات</span>
-                <span className="font-semibold text-red-600 dark:text-red-400">-{todayExpenses.toLocaleString()} ر.س</span>
+                <span className="font-semibold text-red-600 dark:text-red-400">-{todayExpenses.toLocaleString()} ج.م</span>
               </div>
               <div className="border-t pt-3 flex items-center justify-between">
                 <span className="font-medium">رصيد الإقفال</span>
-                <span className="text-lg font-bold">{todayClosing.toLocaleString()} ر.س</span>
+                <span className="text-lg font-bold">{todayClosing.toLocaleString()} ج.م</span>
               </div>
             </div>
             <div className="space-y-2">

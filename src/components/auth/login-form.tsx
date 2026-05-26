@@ -67,14 +67,15 @@ export function LoginForm() {
 
   return (
     <div className="min-h-screen flex items-center justify-center relative overflow-hidden bg-gradient-to-br from-emerald-50 via-teal-50 to-cyan-50 dark:from-gray-950 dark:via-emerald-950 dark:to-gray-950 p-4" dir={dir}>
-      {/* Animated gradient background */}
+      {/* Animated gradient background with moving colors */}
       <div className="absolute inset-0 overflow-hidden">
-        <div className="absolute -top-40 -right-40 w-80 h-80 bg-emerald-200/40 dark:bg-emerald-800/20 rounded-full blur-3xl animate-pulse" />
-        <div className="absolute -bottom-40 -left-40 w-96 h-96 bg-teal-200/40 dark:bg-teal-800/20 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '1s' }} />
-        <div className="absolute top-1/4 left-1/4 w-64 h-64 bg-cyan-200/30 dark:bg-cyan-800/15 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '2s' }} />
+        <div className="absolute -top-40 -right-40 w-80 h-80 bg-emerald-200/40 dark:bg-emerald-800/20 rounded-full blur-3xl animate-gradient-orb" style={{ animationDelay: '0s' }} />
+        <div className="absolute -bottom-40 -left-40 w-96 h-96 bg-teal-200/40 dark:bg-teal-800/20 rounded-full blur-3xl animate-gradient-orb" style={{ animationDelay: '1s' }} />
+        <div className="absolute top-1/4 left-1/4 w-64 h-64 bg-cyan-200/30 dark:bg-cyan-800/15 rounded-full blur-3xl animate-gradient-orb" style={{ animationDelay: '2s' }} />
+        <div className="absolute top-1/2 right-1/3 w-72 h-72 bg-emerald-300/20 dark:bg-emerald-900/15 rounded-full blur-3xl animate-gradient-orb" style={{ animationDelay: '3s' }} />
       </div>
 
-      {/* Floating dental shapes */}
+      {/* Floating dental shapes - decorative pattern */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         {/* Tooth icon floating 1 */}
         <div className="absolute top-[10%] right-[15%] animate-float-slow opacity-20 dark:opacity-10">
@@ -96,10 +97,22 @@ export function LoginForm() {
         <div className="absolute bottom-[35%] right-[8%] animate-float-medium opacity-10 dark:opacity-5">
           <Heart className="w-8 h-8 text-rose-400" />
         </div>
-        {/* Circle shapes */}
+        {/* Small circles pattern with varying opacity */}
         <div className="absolute top-[60%] right-[20%] w-3 h-3 rounded-full bg-emerald-400/20 animate-float-slow" />
         <div className="absolute top-[15%] left-[30%] w-2 h-2 rounded-full bg-teal-400/20 animate-float-fast" />
         <div className="absolute bottom-[15%] left-[40%] w-4 h-4 rounded-full bg-cyan-400/15 animate-float-medium" />
+        <div className="absolute top-[45%] right-[5%] w-2.5 h-2.5 rounded-full bg-emerald-300/25 animate-float-medium" />
+        <div className="absolute top-[75%] left-[18%] w-3.5 h-3.5 rounded-full bg-teal-300/15 animate-float-slow" />
+        <div className="absolute top-[5%] right-[45%] w-2 h-2 rounded-full bg-cyan-400/20 animate-float-fast" />
+        <div className="absolute bottom-[45%] right-[12%] w-5 h-5 rounded-full bg-emerald-400/10 animate-float-slow" />
+        <div className="absolute top-[85%] left-[55%] w-2 h-2 rounded-full bg-teal-300/20 animate-float-medium" />
+        <div className="absolute top-[50%] left-[5%] w-3 h-3 rounded-full bg-cyan-300/15 animate-float-fast" />
+        {/* Medium decorative circles */}
+        <div className="absolute top-[25%] right-[35%] w-6 h-6 rounded-full bg-emerald-200/10 dark:bg-emerald-700/10 animate-float-slow" />
+        <div className="absolute bottom-[30%] left-[25%] w-8 h-8 rounded-full bg-teal-200/10 dark:bg-teal-700/10 animate-float-medium" />
+        {/* Dental-themed ring shapes */}
+        <div className="absolute top-[70%] right-[30%] w-5 h-5 rounded-full border border-emerald-300/20 dark:border-emerald-700/15 animate-float-fast" />
+        <div className="absolute top-[20%] left-[20%] w-4 h-4 rounded-full border border-teal-300/15 dark:border-teal-700/10 animate-float-slow" />
       </div>
 
       {/* Main content - two column on desktop */}
@@ -120,10 +133,10 @@ export function LoginForm() {
             {features.map((feature, index) => (
               <div
                 key={feature.title}
-                className={`p-4 rounded-xl bg-white/60 dark:bg-gray-900/50 backdrop-blur-lg border ${feature.border} hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 animate-fade-in-up`}
+                className={`p-4 rounded-xl bg-white/60 dark:bg-gray-900/50 backdrop-blur-lg border ${feature.border} hover:shadow-xl hover:-translate-y-1.5 hover:scale-[1.03] transition-all duration-300 cursor-default animate-fade-in-up group`}
                 style={{ animationDelay: `${0.15 + index * 0.1}s` }}
               >
-                <div className={`w-10 h-10 rounded-lg ${feature.iconBg} flex items-center justify-center mb-3`}>
+                <div className={`w-10 h-10 rounded-lg ${feature.iconBg} flex items-center justify-center mb-3 group-hover:scale-110 transition-transform duration-300`}>
                   <feature.icon className={`w-5 h-5 ${feature.iconColor}`} />
                 </div>
                 <h3 className="font-semibold text-sm mb-1">{feature.title}</h3>
@@ -161,6 +174,16 @@ export function LoginForm() {
                   <path d="M12 2C9.24 2 7 4.24 7 7c0 1.63.78 3.09 2 4.01V22l3-3 3 3V11.01c1.22-.92 2-2.38 2-4.01 0-2.76-2.24-5-5-5z" />
                 </svg>
               </div>
+            </div>
+          </div>
+
+          {/* Dental tooth SVG decoration near login form */}
+          <div className="flex justify-center mb-2 animate-fade-in-up" style={{ animationDelay: '0.05s' }}>
+            <div className="relative">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="text-emerald-400 dark:text-emerald-600">
+                <path d="M12 2C9.24 2 7 4.24 7 7c0 1.63.78 3.09 2 4.01V22l3-3 3 3V11.01c1.22-.92 2-2.38 2-4.01 0-2.76-2.24-5-5-5z" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <div className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-400 dark:bg-emerald-500 animate-pulse" />
             </div>
           </div>
 
@@ -277,29 +300,41 @@ export function LoginForm() {
                   )}
                 </button>
                 {showDemo && (
-                  <div className="mt-3 p-3 bg-gray-50/80 dark:bg-gray-800/50 backdrop-blur-sm rounded-lg border text-xs space-y-2 animate-fade-in-up">
-                    <div className="flex items-center justify-between text-gray-600 dark:text-gray-400">
-                      <span>{t('roles.superAdmin')}</span>
-                      <span dir="ltr" className="font-mono text-[11px]">admin@dcms.com / admin123</span>
-                    </div>
-                    <div className="flex items-center justify-between text-gray-600 dark:text-gray-400">
-                      <span>{t('roles.doctor')}</span>
-                      <span dir="ltr" className="font-mono text-[11px]">doctor@dcms.com / doctor123</span>
-                    </div>
-                    <div className="flex items-center justify-between text-gray-600 dark:text-gray-400">
-                      <span>{t('roles.employee')}</span>
-                      <span dir="ltr" className="font-mono text-[11px]">receptionist@dcms.com / employee123</span>
-                    </div>
+                  <div className="mt-3 p-3 bg-gray-50/80 dark:bg-gray-800/50 backdrop-blur-sm rounded-lg border text-xs space-y-1.5 animate-fade-in-up">
+                    {[
+                      { role: t('roles.superAdmin'), email: 'admin@dcms.com', pass: 'admin123', color: 'hover:bg-emerald-50 dark:hover:bg-emerald-900/20', dot: 'bg-emerald-500' },
+                      { role: t('roles.doctor'), email: 'doctor@dcms.com', pass: 'doctor123', color: 'hover:bg-teal-50 dark:hover:bg-teal-900/20', dot: 'bg-teal-500' },
+                      { role: t('roles.employee'), email: 'receptionist@dcms.com', pass: 'employee123', color: 'hover:bg-cyan-50 dark:hover:bg-cyan-900/20', dot: 'bg-cyan-500' },
+                    ].map((demo) => (
+                      <button
+                        key={demo.email}
+                        type="button"
+                        className={`flex items-center justify-between w-full px-2 py-1.5 rounded-md text-gray-600 dark:text-gray-400 ${demo.color} transition-colors cursor-pointer`}
+                        onClick={() => { setEmail(demo.email); setPassword(demo.pass) }}
+                      >
+                        <span className="flex items-center gap-1.5">
+                          <span className={`w-1.5 h-1.5 rounded-full ${demo.dot}`} />
+                          {demo.role}
+                        </span>
+                        <span dir="ltr" className="font-mono text-[11px]">{demo.email}</span>
+                      </button>
+                    ))}
                   </div>
                 )}
               </div>
             </CardContent>
           </Card>
 
-          {/* Footer text */}
-          <p className="text-center text-xs text-gray-400 dark:text-gray-500 mt-6 animate-fade-in-up" style={{ animationDelay: '0.2s' }}>
-            {t('brand.copyright')}
-          </p>
+          {/* Footer text with Powered by DCMS */}
+          <div className="text-center mt-6 animate-fade-in-up" style={{ animationDelay: '0.2s' }}>
+            <p className="text-xs text-gray-400 dark:text-gray-500">{t('brand.copyright')}</p>
+            <p className="text-[10px] text-gray-300 dark:text-gray-600 mt-1 flex items-center justify-center gap-1">
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" className="text-emerald-400 dark:text-emerald-600">
+                <path d="M12 2C9.24 2 7 4.24 7 7c0 1.63.78 3.09 2 4.01V22l3-3 3 3V11.01c1.22-.92 2-2.38 2-4.01 0-2.76-2.24-5-5-5z" />
+              </svg>
+              Powered by DCMS
+            </p>
+          </div>
         </div>
 
         {/* Mobile Feature Showcase - Below login on mobile */}
@@ -339,10 +374,17 @@ export function LoginForm() {
           from { opacity: 0; transform: translateY(16px); }
           to { opacity: 1; transform: translateY(0); }
         }
+        @keyframes gradient-orb {
+          0%, 100% { transform: translate(0, 0) scale(1); opacity: 0.4; }
+          25% { transform: translate(30px, -20px) scale(1.1); opacity: 0.6; }
+          50% { transform: translate(-20px, 30px) scale(0.9); opacity: 0.3; }
+          75% { transform: translate(20px, 20px) scale(1.05); opacity: 0.5; }
+        }
         .animate-float-slow { animation: float-slow 6s ease-in-out infinite; }
         .animate-float-medium { animation: float-medium 4s ease-in-out infinite; }
         .animate-float-fast { animation: float-fast 3s ease-in-out infinite; }
         .animate-fade-in-up { animation: fade-in-up 0.6s ease-out both; }
+        .animate-gradient-orb { animation: gradient-orb 8s ease-in-out infinite; }
       `}</style>
     </div>
   )

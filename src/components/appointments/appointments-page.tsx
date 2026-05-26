@@ -72,6 +72,8 @@ import {
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
+  MessageCircle,
+  Printer,
 } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
 import { ExportButton } from '@/components/ui/export-button'
@@ -132,6 +134,17 @@ const statusActions: { status: string; label: string; icon: React.ElementType; c
   { status: 'NO_SHOW', label: 'لم يحضر', icon: UserX, className: 'text-gray-600 focus:text-gray-700' },
 ]
 
+// Helper: Format phone number for WhatsApp (Egyptian code +2)
+function formatPhoneForWhatsApp(phone: string): string {
+  if (!phone) return ''
+  let cleaned = phone.replace(/[\s\-\(\)]/g, '')
+  if (cleaned.startsWith('+')) return cleaned.substring(1) // Remove +
+  if (cleaned.startsWith('00')) return cleaned.substring(2) // Remove 00
+  if (cleaned.startsWith('0')) return '2' + cleaned.substring(1) // Replace leading 0 with 2
+  if (!cleaned.startsWith('2')) return '2' + cleaned
+  return cleaned
+}
+
 export function AppointmentsPage() {
   const { token, currentClinicId } = useAuthStore()
   const queryClient = useQueryClient()
@@ -142,6 +155,20 @@ export function AppointmentsPage() {
   const [view, setView] = useState<'table' | 'calendar'>('table')
   const [calendarMonth, setCalendarMonth] = useState(new Date())
   const [sortConfig, setSortConfig] = useState<{ key: string; direction: 'asc' | 'desc' } | null>(null)
+
+  // Fetch clinic data for WhatsApp messages and print slips
+  const { data: clinicData } = useQuery({
+    queryKey: ['current-clinic', currentClinicId],
+    queryFn: async () => {
+      const res = await fetch(`/api/clinics?all=true`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) return null
+      const clinics = await res.json() as any[]
+      return clinics.find((c: any) => c.id === currentClinicId) || null
+    },
+    enabled: !!currentClinicId && !!token,
+  })
 
   // For calendar view, we fetch all appointments for the month
   const { data: monthData } = useQuery({
@@ -371,6 +398,9 @@ export function AppointmentsPage() {
 
       {/* Statistics Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+
+      {/* Working Day Progress Bar */}
+      <DayProgressBar />
         <StatCard
           title="مواعيد اليوم"
           value={stats.total}
@@ -619,12 +649,35 @@ export function AppointmentsPage() {
                         </span>
                       </TableCell>
                       <TableCell>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
-                              <MoreHorizontal className="w-4 h-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
+                        <div className="flex items-center gap-1">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 w-8 p-0 text-green-600 hover:text-green-700 hover:bg-green-50 dark:text-green-400 dark:hover:bg-green-900/20"
+                            title="تذكير واتساب"
+                            onClick={() => {
+                              const patientName = apt.patient?.name || apt.patientName || ''
+                              const patientPhone = apt.patient?.phone || ''
+                              const clinicName = clinicData?.name || 'العيادة'
+                              const dateStr = apt.date ? new Date(apt.date).toLocaleDateString('ar', { year: 'numeric', month: 'long', day: 'numeric' }) : ''
+                              const timeStr = `${formatTimeArabic(apt.startTime || '')} - ${formatTimeArabic(apt.endTime || '')}`
+                              const message = `مرحباً ${patientName}، نذكرك بموعدك في عيادة ${clinicName} يوم ${dateStr} الساعة ${timeStr}. نرجو الحضور في الموعد المحدد.`
+                              const phone = formatPhoneForWhatsApp(patientPhone)
+                              if (phone) {
+                                window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, '_blank')
+                              } else {
+                                toast({ title: 'خطأ', description: 'لا يوجد رقم هاتف للمريض', variant: 'destructive' })
+                              }
+                            }}
+                          >
+                            <MessageCircle className="w-4 h-4" />
+                          </Button>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                                <MoreHorizontal className="w-4 h-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
                           <DropdownMenuContent align="start" className="w-48">
                             <DropdownMenuLabel className="text-xs text-muted-foreground">تغيير الحالة</DropdownMenuLabel>
                             {statusActions.map((action) => (
@@ -642,6 +695,112 @@ export function AppointmentsPage() {
                             ))}
                             <DropdownMenuSeparator />
                             <DropdownMenuItem
+                              className="gap-2 text-green-600 focus:text-green-700"
+                              onClick={() => {
+                                const patientName = apt.patient?.name || apt.patientName || ''
+                                const patientPhone = apt.patient?.phone || ''
+                                const clinicName = clinicData?.name || 'العيادة'
+                                const dateStr = apt.date ? new Date(apt.date).toLocaleDateString('ar', { year: 'numeric', month: 'long', day: 'numeric' }) : ''
+                                const timeStr = `${formatTimeArabic(apt.startTime || '')} - ${formatTimeArabic(apt.endTime || '')}`
+                                const message = `مرحباً ${patientName}، نذكرك بموعدك في عيادة ${clinicName} يوم ${dateStr} الساعة ${timeStr}. نرجو الحضور في الموعد المحدد.`
+                                const phone = formatPhoneForWhatsApp(patientPhone)
+                                if (phone) {
+                                  window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, '_blank')
+                                } else {
+                                  toast({ title: 'خطأ', description: 'لا يوجد رقم هاتف للمريض', variant: 'destructive' })
+                                }
+                              }}
+                            >
+                              <MessageCircle className="w-4 h-4" />
+                              تذكير واتساب
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              className="gap-2"
+                              onClick={() => {
+                                const patientName = apt.patient?.name || apt.patientName || ''
+                                const patientPhone = apt.patient?.phone || ''
+                                const serviceName = apt.service?.name || apt.serviceName || '-'
+                                const doctorName = apt.employee?.user?.name || apt.employee?.name || apt.employeeName || '-'
+                                const clinicName = clinicData?.name || 'العيادة'
+                                const clinicAddress = clinicData?.address || ''
+                                const clinicPhone = clinicData?.phone || ''
+                                const dateStr = apt.date ? new Date(apt.date).toLocaleDateString('ar', { year: 'numeric', month: 'long', day: 'numeric' }) : '-'
+                                const timeStr = `${formatTimeArabic(apt.startTime || '')} - ${formatTimeArabic(apt.endTime || '')}`
+                                const notes = apt.notes || ''
+                                const html = `<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+  <meta charset="UTF-8">
+  <title>إيصال موعد</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap');
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Tajawal', sans-serif; direction: rtl; background: #f8fafc; color: #1e293b; padding: 20px; }
+    .slip-container { max-width: 400px; margin: 0 auto; background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,0.08); }
+    .slip-header { background: linear-gradient(135deg, #059669, #0d9488); padding: 20px; text-align: center; color: white; }
+    .slip-header .logo { width: 48px; height: 48px; border-radius: 50%; background: rgba(255,255,255,0.2); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 8px; font-size: 24px; }
+    .slip-header h1 { font-size: 18px; font-weight: 800; }
+    .slip-header .subtitle { font-size: 12px; opacity: 0.8; }
+    .slip-title { background: #ecfdf5; padding: 10px 20px; text-align: center; border-bottom: 2px dashed #d1d5db; }
+    .slip-title h2 { font-size: 15px; font-weight: 700; color: #059669; }
+    .slip-body { padding: 20px; }
+    .info-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; }
+    .info-row .label { font-size: 13px; color: #6b7280; }
+    .info-row .value { font-size: 13px; font-weight: 600; color: #1e293b; }
+    .divider { border: none; border-top: 1px dashed #d1d5db; margin: 10px 0; }
+    .slip-footer { border-top: 2px dashed #d1d5db; padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; }
+    .slip-footer .thank-you { font-size: 14px; font-weight: 700; color: #059669; }
+    .slip-footer .contact { font-size: 11px; color: #6b7280; margin-top: 4px; }
+    .qr-placeholder { width: 56px; height: 56px; border: 2px solid #d1d5db; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: #9ca3af; font-size: 10px; text-align: center; }
+    .clinic-info { font-size: 11px; color: #9ca3af; text-align: center; margin-top: 16px; }
+    @media print { body { background: white; padding: 0; } .slip-container { box-shadow: none; border-radius: 0; max-width: 100%; } }
+  </style>
+</head>
+<body>
+  <div class="slip-container">
+    <div class="slip-header">
+      <div class="logo">🦷</div>
+      <h1>${clinicName}</h1>
+      <div class="subtitle">إيصال موعد</div>
+    </div>
+    <div class="slip-title">
+      <h2>تأكيد موعد</h2>
+    </div>
+    <div class="slip-body">
+      <div class="info-row"><span class="label">المريض</span><span class="value">${patientName}</span></div>
+      ${patientPhone ? `<div class="info-row"><span class="label">الهاتف</span><span class="value" dir="ltr">${patientPhone}</span></div>` : ''}
+      <div class="info-row"><span class="label">الخدمة</span><span class="value">${serviceName}</span></div>
+      <div class="info-row"><span class="label">الطبيب</span><span class="value">${doctorName}</span></div>
+      <hr class="divider" />
+      <div class="info-row"><span class="label">التاريخ</span><span class="value">${dateStr}</span></div>
+      <div class="info-row"><span class="label">الوقت</span><span class="value">${timeStr}</span></div>
+      ${notes ? `<hr class="divider" /><div class="info-row" style="align-items: flex-start;"><span class="label">ملاحظات</span><span class="value" style="max-width: 60%; text-align: left;">${notes}</span></div>` : ''}
+    </div>
+    <div class="slip-footer">
+      <div>
+        <div class="thank-you">شكراً لزيارتكم</div>
+        ${clinicPhone ? `<div class="contact">${clinicPhone}</div>` : ''}
+        ${clinicAddress ? `<div class="contact">${clinicAddress}</div>` : ''}
+      </div>
+      <div class="qr-placeholder">QR<br/>رمز</div>
+    </div>
+  </div>
+  <div class="clinic-info">تم إنشاء هذا الإيصال إلكترونياً • ${new Date().toLocaleDateString('ar')}</div>
+  <script>window.onload=function(){window.print();}</script>
+</body>
+</html>`
+                                const printWindow = window.open('', '_blank', 'width=450,height=600')
+                                if (printWindow) {
+                                  printWindow.document.write(html)
+                                  printWindow.document.close()
+                                }
+                              }}
+                            >
+                              <Printer className="w-4 h-4" />
+                              طباعة إيصال
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
                               className="gap-2"
                               onClick={() => {
                                 setEditingAppointment(apt)
@@ -653,6 +812,7 @@ export function AppointmentsPage() {
                             </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
+                        </div>
                       </TableCell>
                     </TableRow>
                   )
@@ -680,6 +840,73 @@ export function AppointmentsPage() {
         }}
         isPending={createMutation.isPending || updateMutation.isPending}
       />
+    </div>
+  )
+}
+
+function DayProgressBar() {
+  // Clinic hours: 9:00 - 21:00
+  const now = new Date()
+  const currentHour = now.getHours()
+  const currentMinute = now.getMinutes()
+  const clinicOpen = 9   // 9 AM
+  const clinicClose = 21 // 9 PM
+  const totalMinutes = (clinicClose - clinicOpen) * 60
+  const elapsedMinutes = Math.max(0, Math.min(totalMinutes, (currentHour - clinicOpen) * 60 + currentMinute))
+  const progress = Math.round((elapsedMinutes / totalMinutes) * 100)
+
+  const isBeforeOpen = currentHour < clinicOpen
+  const isAfterClose = currentHour >= clinicClose
+
+  const formatHour = (h: number) => {
+    const period = h >= 12 ? 'م' : 'ص'
+    const hour12 = h === 0 ? 12 : h > 12 ? h - 12 : h
+    return `${hour12} ${period}`
+  }
+
+  return (
+    <div className="col-span-2 lg:col-span-4">
+      <Card className="overflow-hidden border-0 shadow-sm">
+        <CardContent className="p-3">
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground shrink-0">
+              <Clock className="w-3.5 h-3.5 text-emerald-600" />
+              <span>ساعات العمل</span>
+            </div>
+            <div className="flex-1">
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] text-muted-foreground shrink-0">{formatHour(clinicOpen)}</span>
+                <div className="flex-1 h-2.5 bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden relative">
+                  {/* Emerald gradient fill for elapsed time */}
+                  <div
+                    className="h-full rounded-full bg-gradient-to-l from-emerald-500 to-teal-500 transition-all duration-1000 ease-out relative"
+                    style={{ width: `${progress}%` }}
+                  >
+                    <div className="absolute inset-0 bg-white/20 animate-subtle-pulse" />
+                  </div>
+                  {/* Current time marker */}
+                  {!isBeforeOpen && !isAfterClose && (
+                    <div
+                      className="absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-white border-2 border-emerald-600 shadow-sm"
+                      style={{ right: `${100 - progress}%`, marginRight: '-6px' }}
+                    />
+                  )}
+                </div>
+                <span className="text-[10px] text-muted-foreground shrink-0">{formatHour(clinicClose)}</span>
+              </div>
+            </div>
+            <div className="text-xs shrink-0">
+              {isBeforeOpen ? (
+                <span className="text-amber-600 dark:text-amber-400">لم يبدأ بعد</span>
+              ) : isAfterClose ? (
+                <span className="text-gray-500">انتهى اليوم</span>
+              ) : (
+                <span className="text-emerald-600 dark:text-emerald-400 font-medium">{progress}% من اليوم</span>
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   )
 }
@@ -1212,7 +1439,7 @@ function AppointmentFormDialog({
                         <div className="flex items-center justify-between w-full gap-3">
                           <span>{s.name}</span>
                           <span className="text-xs text-muted-foreground tabular-nums">
-                            {s.duration ? `${s.duration} د` : ''} {s.price ? `${s.price} ر.س` : ''}
+                            {s.duration ? `${s.duration} د` : ''} {s.price ? `${s.price} ج.م` : ''}
                           </span>
                         </div>
                       </SelectItem>
@@ -1240,7 +1467,7 @@ function AppointmentFormDialog({
                         {selectedService.price > 0 && (
                           <div className="flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                             <DollarSign className="w-3.5 h-3.5" />
-                            <span>{selectedService.price.toLocaleString()} ر.س</span>
+                            <span>{selectedService.price.toLocaleString()} ج.م</span>
                           </div>
                         )}
                       </div>

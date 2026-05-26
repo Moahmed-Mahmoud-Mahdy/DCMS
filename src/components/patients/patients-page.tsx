@@ -803,6 +803,29 @@ export function PatientsPage() {
         }}
         isPending={createMutation.isPending || updateMutation.isPending}
       />
+
+      {/* Quick Add Patient FAB */}
+      <button
+        type="button"
+        onClick={() => {
+          setEditingPatient(null)
+          setShowForm(true)
+        }}
+        className="fixed bottom-6 left-6 z-50 group"
+        aria-label="إضافة مريض جديد"
+      >
+        {/* Tooltip */}
+        <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3 px-3 py-1.5 text-xs font-medium text-white bg-gray-800 dark:bg-gray-700 rounded-lg whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none shadow-lg">
+          إضافة مريض جديد
+          <span className="absolute top-full left-1/2 -translate-x-1/2 -mt-px border-4 border-transparent border-t-gray-800 dark:border-t-gray-700" />
+        </span>
+        {/* Pulse ring */}
+        <span className="absolute inset-0 rounded-full bg-emerald-400 animate-ping opacity-30" />
+        {/* Button */}
+        <span className="relative flex items-center justify-center w-14 h-14 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-lg shadow-emerald-500/30 hover:shadow-xl hover:shadow-emerald-500/40 hover:scale-110 transition-all duration-300">
+          <Plus className="w-6 h-6" />
+        </span>
+      </button>
     </div>
   )
 }

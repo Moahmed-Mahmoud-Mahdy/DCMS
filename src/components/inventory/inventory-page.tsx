@@ -241,7 +241,7 @@ export function InventoryPage() {
         <StatCard
           icon={DollarSign}
           label={t('inventory.totalValue')}
-          value={`${inventoryStats.totalValue.toLocaleString()} ر.س`}
+          value={`${inventoryStats.totalValue.toLocaleString()} ج.م`}
           colorClass="bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300"
         />
         <StatCard
@@ -364,9 +364,9 @@ export function InventoryPage() {
                       <StockProgress quantity={item.quantity} minQuantity={item.minQuantity} />
                     </TableCell>
                     <TableCell>{item.unit || '-'}</TableCell>
-                    <TableCell className="tabular-nums">{item.unitPrice?.toLocaleString()} ر.س</TableCell>
+                    <TableCell className="tabular-nums">{item.unitPrice?.toLocaleString()} ج.م</TableCell>
                     <TableCell>
-                      <span className="font-medium tabular-nums">{totalValue.toLocaleString()} ر.س</span>
+                      <span className="font-medium tabular-nums">{totalValue.toLocaleString()} ج.م</span>
                     </TableCell>
                     <TableCell>
                       <Button variant="ghost" size="sm" onClick={() => { setEditingItem(item); setShowForm(true) }}>

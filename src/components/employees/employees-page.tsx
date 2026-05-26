@@ -317,7 +317,7 @@ export function EmployeesPage() {
             />
             <StatCard
               title="متوسط الراتب"
-              value={`${stats.avgSalary.toLocaleString()} ر.س`}
+              value={`${stats.avgSalary.toLocaleString()} ج.م`}
               icon={DollarSign}
               gradient="from-cyan-500 to-cyan-600"
             />
@@ -444,7 +444,7 @@ export function EmployeesPage() {
                         {emp.salary > 0 && (
                           <div className="flex items-center gap-2">
                             <DollarSign className="w-3.5 h-3.5 shrink-0 text-emerald-500" />
-                            <span>{emp.salary.toLocaleString()} ر.س</span>
+                            <span>{emp.salary.toLocaleString()} ج.م</span>
                           </div>
                         )}
                         {emp.commission > 0 && (
@@ -470,7 +470,7 @@ export function EmployeesPage() {
                           </div>
                           <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-teal-50 dark:bg-teal-900/20 text-teal-700 dark:text-teal-400 text-[10px] font-medium">
                             <DollarSign className="w-3 h-3" />
-                            {perf.totalRevenue.toLocaleString()} ر.س
+                            {perf.totalRevenue.toLocaleString()} ج.م
                           </div>
                           <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 text-[10px] font-medium">
                             <Star className="w-3 h-3" />

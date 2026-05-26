@@ -4,16 +4,19 @@ import bcrypt from 'bcryptjs'
 const prisma = new PrismaClient()
 
 async function main() {
-  console.log('🌱 Seeding database...')
+  console.log('🌱 Seeding database (Egyptian localization)...')
 
   // ============================================
-  // 1. Create Users (upsert)
+  // 1. Create Users (upsert with force-update)
   // ============================================
   const adminPasswordHash = await bcrypt.hash('admin123', 12)
 
   const admin = await prisma.user.upsert({
     where: { email: 'admin@dcms.com' },
-    update: {},
+    update: {
+      passwordHash: adminPasswordHash,
+      name: 'مدير النظام',
+    },
     create: {
       email: 'admin@dcms.com',
       passwordHash: adminPasswordHash,
@@ -28,12 +31,16 @@ async function main() {
 
   const doctor = await prisma.user.upsert({
     where: { email: 'doctor@dcms.com' },
-    update: {},
+    update: {
+      passwordHash: doctorPasswordHash,
+      name: 'د. أحمد محمد',
+      phone: '01012345678',
+    },
     create: {
       email: 'doctor@dcms.com',
       passwordHash: doctorPasswordHash,
       name: 'د. أحمد محمد',
-      phone: '0501234567',
+      phone: '01012345678',
       role: 'DOCTOR',
       isActive: true,
     },
@@ -42,11 +49,14 @@ async function main() {
 
   const doctorRecord = await prisma.doctor.upsert({
     where: { userId: doctor.id },
-    update: {},
+    update: {
+      specialty: 'طب الأسنان العام',
+      licenseNo: 'DEN-EG-2024-001',
+    },
     create: {
       userId: doctor.id,
       specialty: 'طب الأسنان العام',
-      licenseNo: 'DEN-2024-001',
+      licenseNo: 'DEN-EG-2024-001',
     },
   })
 
@@ -54,12 +64,16 @@ async function main() {
 
   const employeeUser = await prisma.user.upsert({
     where: { email: 'receptionist@dcms.com' },
-    update: {},
+    update: {
+      passwordHash: employeePasswordHash,
+      name: 'سارة أحمد',
+      phone: '01098765432',
+    },
     create: {
       email: 'receptionist@dcms.com',
       passwordHash: employeePasswordHash,
       name: 'سارة أحمد',
-      phone: '0509876543',
+      phone: '01098765432',
       role: 'EMPLOYEE',
       isActive: true,
     },
@@ -67,28 +81,43 @@ async function main() {
   console.log(`✅ EMPLOYEE: ${employeeUser.email}`)
 
   // ============================================
-  // 2. Create Clinics
+  // 2. Create Clinics (Egyptian locations)
   // ============================================
   const clinic1 = await prisma.clinic.upsert({
     where: { id: 'clinic-default-001' },
-    update: {},
-    create: {
-      id: 'clinic-default-001',
-      doctorId: doctorRecord.id,
+    update: {
       name: 'عيادة النور لطب الأسنان',
       nameEn: 'Al Noor Dental Clinic',
-      address: 'الرياض، حي النخيل، شارع الملك فهد',
-      phone: '0112345678',
-      email: 'info@alnourdental.com',
-      isActive: true,
+      address: 'القاهرة، حي المعادي، شارع 9',
+      phone: '0223456789',
+      email: 'info@alnourdental.eg',
       workingHours: JSON.stringify({
-        saturday: { open: '09:00', close: '17:00' },
         sunday: { open: '09:00', close: '17:00' },
         monday: { open: '09:00', close: '17:00' },
         tuesday: { open: '09:00', close: '17:00' },
         wednesday: { open: '09:00', close: '17:00' },
         thursday: { open: '09:00', close: '14:00' },
         friday: { closed: true },
+        saturday: { open: '10:00', close: '15:00' },
+      }),
+    },
+    create: {
+      id: 'clinic-default-001',
+      doctorId: doctorRecord.id,
+      name: 'عيادة النور لطب الأسنان',
+      nameEn: 'Al Noor Dental Clinic',
+      address: 'القاهرة، حي المعادي، شارع 9',
+      phone: '0223456789',
+      email: 'info@alnourdental.eg',
+      isActive: true,
+      workingHours: JSON.stringify({
+        sunday: { open: '09:00', close: '17:00' },
+        monday: { open: '09:00', close: '17:00' },
+        tuesday: { open: '09:00', close: '17:00' },
+        wednesday: { open: '09:00', close: '17:00' },
+        thursday: { open: '09:00', close: '14:00' },
+        friday: { closed: true },
+        saturday: { open: '10:00', close: '15:00' },
       }),
     },
   })
@@ -96,24 +125,39 @@ async function main() {
 
   const clinic2 = await prisma.clinic.upsert({
     where: { id: 'clinic-default-002' },
-    update: {},
-    create: {
-      id: 'clinic-default-002',
-      doctorId: doctorRecord.id,
+    update: {
       name: 'عيادة الابتسامة لطب الأسنان',
       nameEn: 'Smile Dental Clinic',
-      address: 'جدة، حي الروضة، شارع فلسطين',
-      phone: '0123456789',
-      email: 'info@smiledental.com',
-      isActive: true,
+      address: 'الإسكندرية، سموحة، شارع فوزي معاذ',
+      phone: '0323456789',
+      email: 'info@smiledental.eg',
       workingHours: JSON.stringify({
-        saturday: { open: '10:00', close: '18:00' },
         sunday: { open: '10:00', close: '18:00' },
         monday: { open: '10:00', close: '18:00' },
         tuesday: { open: '10:00', close: '18:00' },
         wednesday: { open: '10:00', close: '18:00' },
         thursday: { open: '10:00', close: '15:00' },
         friday: { closed: true },
+        saturday: { open: '10:00', close: '14:00' },
+      }),
+    },
+    create: {
+      id: 'clinic-default-002',
+      doctorId: doctorRecord.id,
+      name: 'عيادة الابتسامة لطب الأسنان',
+      nameEn: 'Smile Dental Clinic',
+      address: 'الإسكندرية، سموحة، شارع فوزي معاذ',
+      phone: '0323456789',
+      email: 'info@smiledental.eg',
+      isActive: true,
+      workingHours: JSON.stringify({
+        sunday: { open: '10:00', close: '18:00' },
+        monday: { open: '10:00', close: '18:00' },
+        tuesday: { open: '10:00', close: '18:00' },
+        wednesday: { open: '10:00', close: '18:00' },
+        thursday: { open: '10:00', close: '15:00' },
+        friday: { closed: true },
+        saturday: { open: '10:00', close: '14:00' },
       }),
     },
   })
@@ -303,12 +347,15 @@ async function main() {
   // ============================================
   const employeeRecord = await prisma.employee.upsert({
     where: { userId: employeeUser.id },
-    update: {},
+    update: {
+      salary: 8000,
+      commission: 0,
+    },
     create: {
       userId: employeeUser.id,
       clinicId: clinic1.id,
       roleId: receptionistRole.id,
-      salary: 5000,
+      salary: 8000,
       commission: 0,
       hireDate: new Date('2024-01-15'),
       isActive: true,
@@ -317,20 +364,20 @@ async function main() {
   console.log(`✅ Employee: ${employeeUser.name}`)
 
   // ============================================
-  // 6. Create Services (idempotent — skip if exists)
+  // 6. Create Services (Egyptian pricing in EGP)
   // ============================================
   const existingServicesCount = await prisma.service.count({ where: { clinicId: clinic1.id } })
 
   if (existingServicesCount === 0) {
     const services = [
-      { name: 'تنظيف الأسنان', nameEn: 'Teeth Cleaning', price: 200, duration: 45, description: 'تنظيف أسنان احترافي مع إزالة الجير والتصبغات' },
-      { name: 'حشو الأسنان', nameEn: 'Dental Filling', price: 300, duration: 60, description: 'حشو ضوئي أو ملغم للأسنان المتسوسة' },
-      { name: 'خلع ضرس', nameEn: 'Tooth Extraction', price: 250, duration: 30, description: 'خلع ضرس عادي أو جراحي' },
-      { name: 'تبييض الأسنان', nameEn: 'Teeth Whitening', price: 600, duration: 45, description: 'تبييض أسنان احترافي بتقنية الليزر' },
-      { name: 'تركيبات', nameEn: 'Crowns & Bridges', price: 1500, duration: 90, description: 'تركيبات أسنان ثابتة ومتحركة' },
-      { name: 'تقويم الأسنان', nameEn: 'Orthodontics', price: 5000, duration: 60, description: 'تقويم أسنان معدني أو شفاف' },
-      { name: 'علاج جذور', nameEn: 'Root Canal', price: 800, duration: 90, description: 'علاج عصب الأسنان وحشو الجذور' },
-      { name: 'فحص دوري', nameEn: 'Regular Checkup', price: 100, duration: 30, description: 'فحص دوري شامل للأسنان واللثة' },
+      { name: 'تنظيف الأسنان', nameEn: 'Teeth Cleaning', price: 300, duration: 45, description: 'تنظيف أسنان احترافي مع إزالة الجير والتصبغات' },
+      { name: 'حشو الأسنان', nameEn: 'Dental Filling', price: 500, duration: 60, description: 'حشو ضوئي أو ملغم للأسنان المتسوسة' },
+      { name: 'خلع ضرس', nameEn: 'Tooth Extraction', price: 400, duration: 30, description: 'خلع ضرس عادي أو جراحي' },
+      { name: 'تبييض الأسنان', nameEn: 'Teeth Whitening', price: 1500, duration: 45, description: 'تبييض أسنان احترافي بتقنية الليزر' },
+      { name: 'تركيبات', nameEn: 'Crowns & Bridges', price: 3000, duration: 90, description: 'تركيبات أسنان ثابتة ومتحركة' },
+      { name: 'تقويم الأسنان', nameEn: 'Orthodontics', price: 12000, duration: 60, description: 'تقويم أسنان معدني أو شفاف' },
+      { name: 'علاج جذور', nameEn: 'Root Canal', price: 1500, duration: 90, description: 'علاج عصب الأسنان وحشو الجذور' },
+      { name: 'فحص دوري', nameEn: 'Regular Checkup', price: 200, duration: 30, description: 'فحص دوري شامل للأسنان واللثة' },
     ]
 
     for (const service of services) {
@@ -352,27 +399,27 @@ async function main() {
   }
 
   // ============================================
-  // 7. Create Patients (idempotent — skip if enough exist)
+  // 7. Create Patients (Egyptian names & addresses)
   // ============================================
   const existingPatientsCount = await prisma.patient.count({ where: { clinicId: clinic1.id } })
 
   if (existingPatientsCount < 10) {
     const patients = [
-      { name: 'محمد علي الشهري', phone: '0551234567', gender: 'male', dateOfBirth: new Date('1985-03-15'), address: 'الرياض، حي النرجس', email: 'mohammed@email.com', allergies: 'حساسية بنسلين', medicalNotes: 'ضغط دم مرتفع' },
-      { name: 'فاطمة أحمد القحطاني', phone: '0552345678', gender: 'female', dateOfBirth: new Date('1990-07-22'), address: 'الرياض، حي الملقا', email: 'fatima@email.com', allergies: '', medicalNotes: '' },
-      { name: 'عبدالله سعد الدوسري', phone: '0553456789', gender: 'male', dateOfBirth: new Date('1978-11-08'), address: 'الرياض، حي الياسمين', email: '', allergies: 'حساسية لاترومايسين', medicalNotes: 'سكري نوع 2' },
-      { name: 'نورة خالد العتيبي', phone: '0554567890', gender: 'female', dateOfBirth: new Date('1995-01-30'), address: 'الرياض، حي الربوة', email: 'noura@email.com', allergies: '', medicalNotes: '' },
-      { name: 'خالد عبدالرحمن المالكي', phone: '0555678901', gender: 'male', dateOfBirth: new Date('1982-05-17'), address: 'الرياض، حي العليا', email: '', allergies: '', medicalNotes: 'تاريخ أمراض قلبية' },
-      { name: 'سارة يوسف الغامدي', phone: '0556789012', gender: 'female', dateOfBirth: new Date('1988-09-04'), address: 'الرياض، حي السليمانية', email: 'sara@email.com', allergies: 'حساسية لليود', medicalNotes: '' },
-      { name: 'أحمد ناصر الحربي', phone: '0557890123', gender: 'male', dateOfBirth: new Date('1975-12-25'), address: 'الرياض، حي الورود', email: '', allergies: '', medicalNotes: '' },
-      { name: 'هند محمد الشمري', phone: '0558901234', gender: 'female', dateOfBirth: new Date('1992-04-11'), address: 'الرياض، حي النسيم', email: 'hind@email.com', allergies: '', medicalNotes: 'حامل - الشهر السادس' },
-      { name: 'يوسف إبراهيم الزهراني', phone: '0559012345', gender: 'male', dateOfBirth: new Date('1980-08-19'), address: 'الرياض، حي الشفا', email: '', allergies: 'حساسية أسبرين', medicalNotes: '' },
-      { name: 'ريم عبدالعزيز السبيعي', phone: '0550123456', gender: 'female', dateOfBirth: new Date('1997-02-14'), address: 'الرياض، حي المروج', email: 'reem@email.com', allergies: '', medicalNotes: '' },
-      { name: 'عمر حسن الفيفي', phone: '0541234567', gender: 'male', dateOfBirth: new Date('1987-06-28'), address: 'الرياض، حي العقيق', email: '', allergies: '', medicalNotes: '' },
-      { name: 'لمى سلطان الرشيدي', phone: '0542345678', gender: 'female', dateOfBirth: new Date('1993-10-05'), address: 'الرياض، حي الحمراء', email: 'lama@email.com', allergies: '', medicalNotes: 'ربو' },
-      { name: 'فيصل تركي المطيري', phone: '0543456789', gender: 'male', dateOfBirth: new Date('1970-04-22'), address: 'الرياض، حي الصفا', email: '', allergies: '', medicalNotes: 'ضغط دم منخفض' },
-      { name: 'أميرة وائل البقمي', phone: '0544567890', gender: 'female', dateOfBirth: new Date('1999-12-01'), address: 'الرياض، حي الربيع', email: 'amira@email.com', allergies: '', medicalNotes: '' },
-      { name: 'سلطان فهد الجهني', phone: '0545678901', gender: 'male', dateOfBirth: new Date('1983-03-09'), address: 'الرياض، حي المونسية', email: '', allergies: 'حساسية لاتروفين', medicalNotes: '' },
+      { name: 'محمد أحمد حسن', phone: '01012345678', gender: 'male', dateOfBirth: new Date('1985-03-15'), address: 'القاهرة، المعادي', email: 'mohammed@email.com', allergies: 'حساسية بنسلين', medicalNotes: 'ضغط دم مرتفع' },
+      { name: 'فاطمة محمد علي', phone: '01123456789', gender: 'female', dateOfBirth: new Date('1990-07-22'), address: 'القاهرة، مدينة نصر', email: 'fatima@email.com', allergies: '', medicalNotes: '' },
+      { name: 'عبدالله سعيد إبراهيم', phone: '01234567890', gender: 'male', dateOfBirth: new Date('1978-11-08'), address: 'القاهرة، مصر الجديدة', email: '', allergies: 'حساسية لاترومايسين', medicalNotes: 'سكري نوع 2' },
+      { name: 'نورة خالد عبدالرحمن', phone: '01512345678', gender: 'female', dateOfBirth: new Date('1995-01-30'), address: 'القاهرة، الدقي', email: 'noura@email.com', allergies: '', medicalNotes: '' },
+      { name: 'خالد مصطفى حسين', phone: '01023456789', gender: 'male', dateOfBirth: new Date('1982-05-17'), address: 'القاهرة، المهندسين', email: '', allergies: '', medicalNotes: 'تاريخ أمراض قلبية' },
+      { name: 'سارة يوسف أحمد', phone: '01134567890', gender: 'female', dateOfBirth: new Date('1988-09-04'), address: 'القاهرة، الزمالك', email: 'sara@email.com', allergies: 'حساسية لليود', medicalNotes: '' },
+      { name: 'أحمد ناصر محمد', phone: '01245678901', gender: 'male', dateOfBirth: new Date('1975-12-25'), address: 'القاهرة، مصر القديمة', email: '', allergies: '', medicalNotes: '' },
+      { name: 'هند إبراهيم سعيد', phone: '01523456789', gender: 'female', dateOfBirth: new Date('1992-04-11'), address: 'القاهرة، شبرا', email: 'hind@email.com', allergies: '', medicalNotes: 'حامل - الشهر السادس' },
+      { name: 'يوسف علي حسن', phone: '01034567890', gender: 'male', dateOfBirth: new Date('1980-08-19'), address: 'القاهرة، عين شمس', email: '', allergies: 'حساسية أسبرين', medicalNotes: '' },
+      { name: 'ريم عبدالعزيز خالد', phone: '01145678901', gender: 'female', dateOfBirth: new Date('1997-02-14'), address: 'القاهرة، حلوان', email: 'reem@email.com', allergies: '', medicalNotes: '' },
+      { name: 'عمر حسن محمد', phone: '01256789012', gender: 'male', dateOfBirth: new Date('1987-06-28'), address: 'الإسكندرية، سموحة', email: '', allergies: '', medicalNotes: '' },
+      { name: 'لمى أحمد مصطفى', phone: '01534567890', gender: 'female', dateOfBirth: new Date('1993-10-05'), address: 'المنصورة، الجامعة', email: 'lama@email.com', allergies: '', medicalNotes: 'ربو' },
+      { name: 'فيصل طارق إبراهيم', phone: '01045678901', gender: 'male', dateOfBirth: new Date('1970-04-22'), address: 'طنطا، أول المحلة', email: '', allergies: '', medicalNotes: 'ضغط دم منخفض' },
+      { name: 'أميرة وائل سعيد', phone: '01156789012', gender: 'female', dateOfBirth: new Date('1999-12-01'), address: 'أسيوط، الوليدية', email: 'amira@email.com', allergies: '', medicalNotes: '' },
+      { name: 'سلطان فهد عبدالرحمن', phone: '01267890123', gender: 'male', dateOfBirth: new Date('1983-03-09'), address: 'القاهرة، المعادي', email: '', allergies: 'حساسية لاتروفين', medicalNotes: '' },
     ]
 
     for (const patient of patients) {
@@ -479,7 +526,7 @@ async function main() {
   }
 
   // ============================================
-  // 9. Create Payments (idempotent)
+  // 9. Create Payments (EGP values)
   // ============================================
   const existingPaymentsCount = await prisma.payment.count({ where: { clinicId: clinic1.id } })
 
@@ -491,16 +538,16 @@ async function main() {
     })
 
     const payments = [
-      { patientIdx: 0, amount: 200, paid: 200, remaining: 0, method: 'cash', status: 'PAID' },
-      { patientIdx: 1, amount: 300, paid: 150, remaining: 150, method: 'cash', status: 'PARTIAL' },
-      { patientIdx: 2, amount: 250, paid: 0, remaining: 250, method: null, status: 'PENDING' },
-      { patientIdx: 3, amount: 100, paid: 100, remaining: 0, method: 'card', status: 'PAID' },
-      { patientIdx: 4, amount: 600, paid: 600, remaining: 0, method: 'transfer', status: 'PAID' },
-      { patientIdx: 5, amount: 1500, paid: 500, remaining: 1000, method: 'cash', status: 'PARTIAL' },
-      { patientIdx: 6, amount: 200, paid: 200, remaining: 0, method: 'card', status: 'PAID' },
-      { patientIdx: 7, amount: 800, paid: 800, remaining: 0, method: 'cash', status: 'PAID' },
-      { patientIdx: 8, amount: 5000, paid: 2000, remaining: 3000, method: 'transfer', status: 'PARTIAL' },
-      { patientIdx: 9, amount: 300, paid: 0, remaining: 300, method: null, status: 'PENDING' },
+      { patientIdx: 0, amount: 300, paid: 300, remaining: 0, method: 'cash', status: 'PAID' },
+      { patientIdx: 1, amount: 500, paid: 250, remaining: 250, method: 'cash', status: 'PARTIAL' },
+      { patientIdx: 2, amount: 400, paid: 0, remaining: 400, method: null, status: 'PENDING' },
+      { patientIdx: 3, amount: 200, paid: 200, remaining: 0, method: 'card', status: 'PAID' },
+      { patientIdx: 4, amount: 1500, paid: 1500, remaining: 0, method: 'transfer', status: 'PAID' },
+      { patientIdx: 5, amount: 3000, paid: 1000, remaining: 2000, method: 'cash', status: 'PARTIAL' },
+      { patientIdx: 6, amount: 300, paid: 300, remaining: 0, method: 'card', status: 'PAID' },
+      { patientIdx: 7, amount: 1500, paid: 1500, remaining: 0, method: 'cash', status: 'PAID' },
+      { patientIdx: 8, amount: 12000, paid: 4000, remaining: 8000, method: 'transfer', status: 'PARTIAL' },
+      { patientIdx: 9, amount: 500, paid: 0, remaining: 500, method: null, status: 'PENDING' },
     ]
 
     for (let i = 0; i < payments.length; i++) {
@@ -534,17 +581,17 @@ async function main() {
   }
 
   // ============================================
-  // 10. Create Expenses (idempotent)
+  // 10. Create Expenses (EGP values)
   // ============================================
   const existingExpensesCount = await prisma.expense.count({ where: { clinicId: clinic1.id } })
 
   if (existingExpensesCount === 0) {
     const expenses = [
-      { amount: 5000, category: 'rent', description: 'إيجار العيادة الشهري' },
-      { amount: 12000, category: 'salary', description: 'رواتب الموظفين - شهر يناير' },
-      { amount: 3500, category: 'supplies', description: 'مواد طبية وحشوات' },
-      { amount: 800, category: 'maintenance', description: 'صيانة أجهزة الأشعة' },
-      { amount: 450, category: 'utilities', description: 'فواتير كهرباء وماء' },
+      { amount: 15000, category: 'rent', description: 'إيجار العيادة الشهري' },
+      { amount: 25000, category: 'salary', description: 'رواتب الموظفين - شهر يناير' },
+      { amount: 8000, category: 'supplies', description: 'مواد طبية وحشوات' },
+      { amount: 2000, category: 'maintenance', description: 'صيانة أجهزة الأشعة' },
+      { amount: 1500, category: 'utilities', description: 'فواتير كهرباء وماء' },
     ]
 
     for (const expense of expenses) {
@@ -566,22 +613,22 @@ async function main() {
   }
 
   // ============================================
-  // 11. Create Inventory Items (idempotent)
+  // 11. Create Inventory Items (Egyptian suppliers, EGP prices)
   // ============================================
   const existingInventoryCount = await prisma.inventoryItem.count({ where: { clinicId: clinic1.id } })
 
   if (existingInventoryCount === 0) {
     const items = [
-      { name: 'مخدر موضعي', nameEn: 'Local Anesthetic', category: 'medication', quantity: 50, minQuantity: 10, unitPrice: 15, supplier: 'شركة الحكمة', unit: 'أمبول' },
-      { name: 'قفازات طبية', nameEn: 'Medical Gloves', category: 'consumable', quantity: 200, minQuantity: 50, unitPrice: 0.5, supplier: 'شركة السلامة', unit: 'قطعة' },
-      { name: 'كمامات طبية', nameEn: 'Face Masks', category: 'consumable', quantity: 150, minQuantity: 30, unitPrice: 1, supplier: 'شركة السلامة', unit: 'قطعة' },
-      { name: 'حشو ضوئي', nameEn: 'Composite Filling', category: 'supplies', quantity: 30, minQuantity: 5, unitPrice: 45, supplier: '3M', unit: 'كبسولة' },
-      { name: 'أدوات تعقيم', nameEn: 'Sterilization Pouches', category: 'consumable', quantity: 100, minQuantity: 20, unitPrice: 2, supplier: 'شركة الطب', unit: 'كيس' },
-      { name: 'إبر تخدير', nameEn: 'Anesthetic Needles', category: 'medication', quantity: 8, minQuantity: 15, unitPrice: 5, supplier: 'شركة الحكمة', unit: 'إبرة' },
-      { name: 'مادة طبع', nameEn: 'Impression Material', category: 'supplies', quantity: 20, minQuantity: 5, unitPrice: 60, supplier: 'كولتين', unit: 'علبة' },
-      { name: 'معجون تنظيف', nameEn: 'Prophy Paste', category: 'consumable', quantity: 40, minQuantity: 10, unitPrice: 8, supplier: 'شركة النظافة', unit: 'علبة' },
-      { name: 'أسلاك تقويم', nameEn: 'Orthodontic Wires', category: 'supplies', quantity: 3, minQuantity: 5, unitPrice: 120, supplier: 'أورثودنكس', unit: 'بكرة' },
-      { name: 'مادة حشو مؤقت', nameEn: 'Temporary Filling', category: 'supplies', quantity: 25, minQuantity: 5, unitPrice: 20, supplier: 'شركة الطب', unit: 'أنبوب' },
+      { name: 'مخدر موضعي', nameEn: 'Local Anesthetic', category: 'medication', quantity: 50, minQuantity: 10, unitPrice: 25, supplier: 'شركة النيل للأدوية', unit: 'أمبول' },
+      { name: 'قفازات طبية', nameEn: 'Medical Gloves', category: 'consumable', quantity: 200, minQuantity: 50, unitPrice: 2, supplier: 'شركة القاهرة الطبية', unit: 'قطعة' },
+      { name: 'كمامات طبية', nameEn: 'Face Masks', category: 'consumable', quantity: 150, minQuantity: 30, unitPrice: 3, supplier: 'شركة القاهرة الطبية', unit: 'قطعة' },
+      { name: 'حشو ضوئي', nameEn: 'Composite Filling', category: 'supplies', quantity: 30, minQuantity: 5, unitPrice: 80, supplier: '3M', unit: 'كبسولة' },
+      { name: 'أدوات تعقيم', nameEn: 'Sterilization Pouches', category: 'consumable', quantity: 100, minQuantity: 20, unitPrice: 5, supplier: 'مستودعات مصر الطبية', unit: 'كيس' },
+      { name: 'إبر تخدير', nameEn: 'Anesthetic Needles', category: 'medication', quantity: 8, minQuantity: 15, unitPrice: 10, supplier: 'شركة النيل للأدوية', unit: 'إبرة' },
+      { name: 'مادة طبع', nameEn: 'Impression Material', category: 'supplies', quantity: 20, minQuantity: 5, unitPrice: 120, supplier: 'كولتين', unit: 'علبة' },
+      { name: 'معجون تنظيف', nameEn: 'Prophy Paste', category: 'consumable', quantity: 40, minQuantity: 10, unitPrice: 15, supplier: 'مستودعات مصر الطبية', unit: 'علبة' },
+      { name: 'أسلاك تقويم', nameEn: 'Orthodontic Wires', category: 'supplies', quantity: 3, minQuantity: 5, unitPrice: 200, supplier: 'أورثودنكس', unit: 'بكرة' },
+      { name: 'مادة حشو مؤقت', nameEn: 'Temporary Filling', category: 'supplies', quantity: 25, minQuantity: 5, unitPrice: 35, supplier: 'مستودعات مصر الطبية', unit: 'أنبوب' },
     ]
 
     for (const item of items) {
@@ -606,19 +653,19 @@ async function main() {
   }
 
   // ============================================
-  // 12. Create Notifications (idempotent)
+  // 12. Create Notifications (Egyptian context, جنيه instead of ريال)
   // ============================================
   const existingNotifCount = await prisma.notification.count({ where: { clinicId: clinic1.id } })
 
   if (existingNotifCount === 0) {
     const notifications = [
-      { title: 'موعد جديد محجوز', message: 'تم حجز موعد تنظيف أسنان للمريض محمد علي ليوم غدًا الساعة 9:00', type: 'APPOINTMENT', isRead: false },
+      { title: 'موعد جديد محجوز', message: 'تم حجز موعد تنظيف أسنان للمريض محمد أحمد ليوم غدًا الساعة 9:00', type: 'APPOINTMENT', isRead: false },
       { title: 'مخزون منخفض', message: 'إبر التخدير وصلت للحد الأدنى - الكمية المتبقية: 8 إبر', type: 'INVENTORY', isRead: false },
-      { title: 'دفعة مستلمة', message: 'تم استلام دفعة بقيمة 200 ريال من المريضة فاطمة أحمد', type: 'PAYMENT', isRead: false },
+      { title: 'دفعة مستلمة', message: 'تم استلام دفعة بقيمة 300 جنيه من المريضة فاطمة محمد', type: 'PAYMENT', isRead: false },
       { title: 'تحديث النظام', message: 'تم تحديث نظام إدارة العيادة إلى الإصدار الجديد 2.5', type: 'SYSTEM', isRead: true },
-      { title: 'تذكير موعد', message: 'لدى المريض خالد عبدالرحمن موعد غدًا الساعة 2:00 مساءً', type: 'APPOINTMENT', isRead: false },
+      { title: 'تذكير موعد', message: 'لدى المريض خالد مصطفى موعد غدًا الساعة 2:00 مساءً', type: 'APPOINTMENT', isRead: false },
       { title: 'مخزون منخفض', message: 'أسلاك التقويم وصلت للحد الأدنى - الكمية المتبقية: 3 بكرات', type: 'INVENTORY', isRead: false },
-      { title: 'دفعة متأخرة', message: 'المريضة نورة خالد لديها مبلغ متبقي قدره 1000 ريال مستحق منذ 15 يوم', type: 'PAYMENT', isRead: true },
+      { title: 'دفعة متأخرة', message: 'المريضة نورة خالد لديها مبلغ متبقي قدره 2000 جنيه مستحق منذ 15 يوم', type: 'PAYMENT', isRead: true },
       { title: 'صيانة مجدولة', message: 'صيانة أجهزة الأشعة مجدولة يوم الخميس القادم', type: 'SYSTEM', isRead: false },
     ]
 
@@ -648,9 +695,9 @@ async function main() {
 
   if (existingAuditCount === 0) {
     const auditLogs = [
-      { action: 'CREATE', module: 'patients', details: JSON.stringify({ name: 'محمد علي الشهري' }) },
+      { action: 'CREATE', module: 'patients', details: JSON.stringify({ name: 'محمد أحمد حسن' }) },
       { action: 'UPDATE', module: 'appointments', details: JSON.stringify({ status: 'مكتمل' }) },
-      { action: 'CREATE', module: 'payments', details: JSON.stringify({ amount: 200 }) },
+      { action: 'CREATE', module: 'payments', details: JSON.stringify({ amount: 300 }) },
       { action: 'LOGIN', module: 'auth', details: null },
       { action: 'UPDATE', module: 'inventory', details: JSON.stringify({ item: 'مخدر موضعي', quantity: 50 }) },
     ]

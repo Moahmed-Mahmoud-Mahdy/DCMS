@@ -193,6 +193,16 @@
   animation-delay: calc(var(--row-index) * 50ms);
 }
 
+/* Subtle pulse animation for values */
+@keyframes subtlePulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.85; }
+}
+
+.animate-subtle-pulse {
+  animation: subtlePulse 2.5s ease-in-out infinite;
+}
+
 /* Print styles */
 @media print {
   aside, header, footer, button, .no-print {

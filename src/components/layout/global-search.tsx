@@ -410,7 +410,7 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium truncate">{s.name}</p>
                         <p className="text-xs text-muted-foreground">
-                          {s.price} ر.س
+                          {s.price} ج.م
                           {s.duration ? ` • ${s.duration} دقيقة` : ''}
                         </p>
                       </div>

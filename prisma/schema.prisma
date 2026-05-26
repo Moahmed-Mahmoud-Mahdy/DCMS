@@ -187,6 +187,7 @@ model Patient {
   appointments  Appointment[]
   payments      Payment[]
   treatments    Treatment[]
+  notes         PatientNote[]
 
   @@unique([clinicId, phone])
   @@map("patients")
@@ -432,4 +433,22 @@ model AuditLog {
   user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("audit_logs")
+}
+
+// ============================================
+// PATIENT NOTES (STICKY NOTES)
+// ============================================
+
+model PatientNote {
+  id        String   @id @default(cuid())
+  patientId String
+  content   String
+  color     String   @default("yellow") // yellow, green, blue, pink, purple
+  isPinned  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  patient   Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@map("patient_notes")
 }

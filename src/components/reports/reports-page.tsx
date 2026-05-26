@@ -358,8 +358,8 @@ export function ReportsPage() {
     const avgTreatmentDuration = 30 // default in minutes
     
     return {
-      dailyAvgRevenue: `${dailyAvgRevenue.toLocaleString()} ر.س`,
-      avgAppointmentValue: `${avgAppointmentValue.toLocaleString()} ر.س`,
+      dailyAvgRevenue: `${dailyAvgRevenue.toLocaleString()} ج.م`,
+      avgAppointmentValue: `${avgAppointmentValue.toLocaleString()} ج.م`,
       cancelRate: `${cancelRate}%`,
       patientGrowthRate: `${patientGrowthRate}%`,
       expenseRevenueRatio: `${expenseRevenueRatio}%`,
@@ -397,19 +397,19 @@ export function ReportsPage() {
         <StatCard
           icon={TrendingUp}
           title="إجمالي الإيرادات"
-          value={`${(stats?.totalRevenue ?? 0).toLocaleString()} ر.س`}
+          value={`${(stats?.totalRevenue ?? 0).toLocaleString()} ج.م`}
           gradient="from-emerald-500 to-emerald-600"
         />
         <StatCard
           icon={TrendingDown}
           title="إجمالي المصروفات"
-          value={`${(stats?.totalExpenses ?? 0).toLocaleString()} ر.س`}
+          value={`${(stats?.totalExpenses ?? 0).toLocaleString()} ج.م`}
           gradient="from-red-400 to-red-500"
         />
         <StatCard
           icon={Scale}
           title="صافي الربح"
-          value={`${(stats?.netProfit ?? 0).toLocaleString()} ر.س`}
+          value={`${(stats?.netProfit ?? 0).toLocaleString()} ج.م`}
           sub={stats && stats.netProfit >= 0 ? '↑ ربح' : '↓ خسارة'}
           gradient={stats && stats.netProfit >= 0 ? 'from-teal-500 to-teal-600' : 'from-orange-500 to-orange-600'}
         />
@@ -709,8 +709,8 @@ export function ReportsPage() {
                   />
                 </div>
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  <span className="text-emerald-600">{stats.totalRevenue.toLocaleString()} ر.س</span>
-                  <span className="text-red-500">{stats.totalExpenses.toLocaleString()} ر.س</span>
+                  <span className="text-emerald-600">{stats.totalRevenue.toLocaleString()} ج.م</span>
+                  <span className="text-red-500">{stats.totalExpenses.toLocaleString()} ج.م</span>
                 </div>
               </div>
 

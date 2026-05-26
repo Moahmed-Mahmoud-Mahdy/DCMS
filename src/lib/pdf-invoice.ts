@@ -361,15 +361,15 @@ function buildInvoiceHTML(invoice: InvoiceData): string {
       <div class="amount-highlight">
         <div class="amount-row">
           <span class="label">المبلغ الإجمالي</span>
-          <span class="value">${invoice.amount.toLocaleString()} ر.س</span>
+          <span class="value">${invoice.amount.toLocaleString()} ج.م</span>
         </div>
         <div class="amount-row paid">
           <span class="label">المدفوع</span>
-          <span class="value">${invoice.paid.toLocaleString()} ر.س</span>
+          <span class="value">${invoice.paid.toLocaleString()} ج.م</span>
         </div>
         <div class="amount-row remaining">
           <span class="label">المتبقي</span>
-          <span class="value">${invoice.remaining.toLocaleString()} ر.س</span>
+          <span class="value">${invoice.remaining.toLocaleString()} ج.م</span>
         </div>
       </div>
 

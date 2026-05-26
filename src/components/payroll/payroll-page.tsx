@@ -202,7 +202,7 @@ export function PayrollPage() {
                 </div>
               </div>
               <p className="text-2xl font-bold">{stats.totalPayroll.toLocaleString()}</p>
-              <p className="text-sm text-white/80">إجمالي الرواتب (ر.س)</p>
+              <p className="text-sm text-white/80">إجمالي الرواتب (ج.م)</p>
             </div>
           </CardContent>
         </Card>
@@ -241,7 +241,7 @@ export function PayrollPage() {
                 </div>
               </div>
               <p className="text-2xl font-bold">{Math.round(stats.avgSalary).toLocaleString()}</p>
-              <p className="text-sm text-white/80">متوسط الراتب (ر.س)</p>
+              <p className="text-sm text-white/80">متوسط الراتب (ج.م)</p>
             </div>
           </CardContent>
         </Card>
@@ -323,10 +323,10 @@ export function PayrollPage() {
                         <span>{empName}</span>
                       </div>
                     </TableCell>
-                    <TableCell className="tabular-nums">{p.baseSalary?.toLocaleString()} ر.س</TableCell>
-                    <TableCell className="text-green-600 dark:text-green-400 tabular-nums">{p.commission?.toLocaleString()} ر.س</TableCell>
-                    <TableCell className="text-red-600 dark:text-red-400 tabular-nums">{p.deductions?.toLocaleString()} ر.س</TableCell>
-                    <TableCell className="font-bold tabular-nums text-emerald-700 dark:text-emerald-400">{p.netSalary?.toLocaleString()} ر.س</TableCell>
+                    <TableCell className="tabular-nums">{p.baseSalary?.toLocaleString()} ج.م</TableCell>
+                    <TableCell className="text-green-600 dark:text-green-400 tabular-nums">{p.commission?.toLocaleString()} ج.م</TableCell>
+                    <TableCell className="text-red-600 dark:text-red-400 tabular-nums">{p.deductions?.toLocaleString()} ج.م</TableCell>
+                    <TableCell className="font-bold tabular-nums text-emerald-700 dark:text-emerald-400">{p.netSalary?.toLocaleString()} ج.م</TableCell>
                     <TableCell>
                       <Badge
                         variant={p.status === 'PAID' ? 'default' : 'secondary'}
@@ -364,10 +364,10 @@ export function PayrollPage() {
               {/* Total Row */}
               <TableRow className="bg-gradient-to-l from-emerald-50 via-teal-50 to-emerald-50 dark:from-emerald-900/20 dark:via-teal-900/20 dark:to-emerald-900/20 border-t-2 border-emerald-200 dark:border-emerald-800">
                 <TableCell className="font-bold text-emerald-700 dark:text-emerald-400">الإجمالي</TableCell>
-                <TableCell className="font-bold tabular-nums text-emerald-700 dark:text-emerald-400">{totals.baseSalary.toLocaleString()} ر.س</TableCell>
-                <TableCell className="font-bold tabular-nums text-green-600 dark:text-green-400">{totals.commission.toLocaleString()} ر.س</TableCell>
-                <TableCell className="font-bold tabular-nums text-red-600 dark:text-red-400">{totals.deductions.toLocaleString()} ر.س</TableCell>
-                <TableCell className="font-bold tabular-nums text-emerald-700 dark:text-emerald-400">{totals.netSalary.toLocaleString()} ر.س</TableCell>
+                <TableCell className="font-bold tabular-nums text-emerald-700 dark:text-emerald-400">{totals.baseSalary.toLocaleString()} ج.م</TableCell>
+                <TableCell className="font-bold tabular-nums text-green-600 dark:text-green-400">{totals.commission.toLocaleString()} ج.م</TableCell>
+                <TableCell className="font-bold tabular-nums text-red-600 dark:text-red-400">{totals.deductions.toLocaleString()} ج.م</TableCell>
+                <TableCell className="font-bold tabular-nums text-emerald-700 dark:text-emerald-400">{totals.netSalary.toLocaleString()} ج.م</TableCell>
                 <TableCell colSpan={2}></TableCell>
               </TableRow>
             </TableBody>
