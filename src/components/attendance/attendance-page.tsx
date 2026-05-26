@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@/stores/auth-store'
+import { useLanguageStore } from '@/stores/language-store'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -31,6 +32,7 @@ import { toast } from '@/hooks/use-toast'
 
 export function AttendancePage() {
   const { token, currentClinicId, user } = useAuthStore()
+  const { t } = useLanguageStore()
   const queryClient = useQueryClient()
   const [filterDate, setFilterDate] = useState(() => new Date().toISOString().split('T')[0])
   const [currentTime, setCurrentTime] = useState(new Date())
@@ -140,7 +142,7 @@ export function AttendancePage() {
       {/* Header with Live Clock */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold">الحضور والانصراف</h2>
+          <h2 className="text-2xl font-bold">{t('pages.attendance')}</h2>
           <p className="text-sm text-muted-foreground mt-1">
             تتبع حضور وانصراف الموظفين
           </p>
@@ -178,7 +180,7 @@ export function AttendancePage() {
                 </div>
               </div>
               <p className="text-2xl font-bold">{stats.total}</p>
-              <p className="text-sm text-white/80">إجمالي الحضور</p>
+              <p className="text-sm text-white/80">{t('attendance.totalAttendance')}</p>
             </div>
           </CardContent>
         </Card>
@@ -191,7 +193,7 @@ export function AttendancePage() {
                 </div>
               </div>
               <p className="text-2xl font-bold">{stats.present}</p>
-              <p className="text-sm text-white/80">حاضر</p>
+              <p className="text-sm text-white/80">{t('attendance.present')}</p>
             </div>
           </CardContent>
         </Card>
@@ -204,7 +206,7 @@ export function AttendancePage() {
                 </div>
               </div>
               <p className="text-2xl font-bold">{stats.late}</p>
-              <p className="text-sm text-white/80">متأخر</p>
+              <p className="text-sm text-white/80">{t('attendance.late')}</p>
             </div>
           </CardContent>
         </Card>
@@ -217,7 +219,7 @@ export function AttendancePage() {
                 </div>
               </div>
               <p className="text-2xl font-bold">{stats.absent}</p>
-              <p className="text-sm text-white/80">غائب</p>
+              <p className="text-sm text-white/80">{t('attendance.absent')}</p>
             </div>
           </CardContent>
         </Card>
@@ -231,7 +233,7 @@ export function AttendancePage() {
           disabled={checkInMutation.isPending}
         >
           <LogIn className="w-5 h-5" />
-          {checkInMutation.isPending ? 'جاري التسجيل...' : 'تسجيل حضور'}
+          {checkInMutation.isPending ? '...' : t('attendance.checkIn')}
         </Button>
         <Button
           className="bg-gradient-to-l from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 gap-2 h-12 text-base font-semibold shadow-lg shadow-red-200 dark:shadow-red-900/30 text-white flex-1 sm:flex-none sm:px-8"
@@ -239,7 +241,7 @@ export function AttendancePage() {
           disabled={checkOutMutation.isPending}
         >
           <LogOut className="w-5 h-5" />
-          {checkOutMutation.isPending ? 'جاري التسجيل...' : 'تسجيل انصراف'}
+          {checkOutMutation.isPending ? '...' : t('attendance.checkOut')}
         </Button>
       </div>
 
@@ -273,7 +275,7 @@ export function AttendancePage() {
                 <TableHead className="font-semibold">التاريخ</TableHead>
                 <TableHead className="font-semibold">الحضور</TableHead>
                 <TableHead className="font-semibold">الانصراف</TableHead>
-                <TableHead className="font-semibold">ساعات العمل</TableHead>
+                <TableHead className="font-semibold">{t('attendance.workingHours')}</TableHead>
                 <TableHead className="font-semibold">الحالة</TableHead>
               </TableRow>
             </TableHeader>

@@ -737,11 +737,15 @@ export function ReportsPage() {
 }
 
 function renderChart(type: ReportType, chartData: any[], chartType: ChartType = 'line') {
+  const isDark = typeof window !== 'undefined' && document.documentElement.classList.contains('dark')
   const tooltipStyle = {
     borderRadius: '8px',
-    border: '1px solid #e5e7eb',
+    border: `1px solid ${isDark ? '#374151' : '#e5e7eb'}`,
     boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
+    backgroundColor: isDark ? '#1f2937' : '#ffffff',
+    color: isDark ? '#f3f4f6' : '#111827',
   }
+  const gridColor = isDark ? '#374151' : '#e5e7eb'
 
   switch (type) {
     case 'financial': {
@@ -762,7 +766,7 @@ function renderChart(type: ReportType, chartData: any[], chartType: ChartType = 
                 <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.05} />
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
+            <CartesianGrid strokeDasharray="3 3" stroke={gridColor} className="opacity-30" />
             <XAxis dataKey="name" />
             <YAxis />
             <Tooltip contentStyle={tooltipStyle} />
@@ -775,7 +779,7 @@ function renderChart(type: ReportType, chartData: any[], chartType: ChartType = 
       }
       return (
         <RechartsLineChart data={chartData}>
-          <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
+          <CartesianGrid strokeDasharray="3 3" stroke={gridColor} className="opacity-30" />
           <XAxis dataKey="name" />
           <YAxis />
           <Tooltip contentStyle={tooltipStyle} />
@@ -789,7 +793,7 @@ function renderChart(type: ReportType, chartData: any[], chartType: ChartType = 
     case 'patients':
       return (
         <BarChart data={chartData}>
-          <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
+          <CartesianGrid strokeDasharray="3 3" stroke={gridColor} className="opacity-30" />
           <XAxis dataKey="name" />
           <YAxis />
           <Tooltip contentStyle={tooltipStyle} />
@@ -810,7 +814,7 @@ function renderChart(type: ReportType, chartData: any[], chartType: ChartType = 
     case 'inventory':
       return (
         <BarChart data={chartData} layout="vertical">
-          <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
+          <CartesianGrid strokeDasharray="3 3" stroke={gridColor} className="opacity-30" />
           <XAxis type="number" />
           <YAxis dataKey="name" type="category" width={120} />
           <Tooltip contentStyle={tooltipStyle} />
@@ -832,7 +836,7 @@ function renderChart(type: ReportType, chartData: any[], chartType: ChartType = 
                 <stop offset="95%" stopColor="#ef4444" stopOpacity={0.05} />
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
+            <CartesianGrid strokeDasharray="3 3" stroke={gridColor} className="opacity-30" />
             <XAxis dataKey="name" />
             <YAxis />
             <Tooltip contentStyle={tooltipStyle} />
@@ -844,7 +848,7 @@ function renderChart(type: ReportType, chartData: any[], chartType: ChartType = 
       }
       return (
         <RechartsLineChart data={chartData}>
-          <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
+          <CartesianGrid strokeDasharray="3 3" stroke={gridColor} className="opacity-30" />
           <XAxis dataKey="name" />
           <YAxis />
           <Tooltip contentStyle={tooltipStyle} />

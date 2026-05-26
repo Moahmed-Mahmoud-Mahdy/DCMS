@@ -249,6 +249,68 @@ export const translations: Record<string, Record<string, string>> = {
     'settings.dataStatistics': 'إحصائيات البيانات',
     'settings.language': 'اللغة',
 
+    // ── Clinics Page ────────────────────────────────────────────────
+    'clinics.totalClinics': 'إجمالي العيادات',
+    'clinics.active': 'نشطة',
+    'clinics.archived': 'مؤرشفة',
+    'clinics.totalPatients': 'إجمالي المرضى',
+    'clinics.addClinic': 'إضافة عيادة',
+    'clinics.open': 'مفتوح',
+    'clinics.closed': 'مغلق',
+    'clinics.workingHoursToday': 'ساعات العمل اليوم',
+
+    // ── Services Page ───────────────────────────────────────────────
+    'services.totalServices': 'إجمالي الخدمات',
+    'services.active': 'نشطة',
+    'services.averagePrice': 'متوسط السعر',
+    'services.totalValue': 'إجمالي القيمة',
+    'services.addService': 'إضافة خدمة',
+    'services.cardView': 'بطاقات',
+    'services.tableView': 'جدول',
+
+    // ── Employees Page ──────────────────────────────────────────────
+    'employees.totalEmployees': 'إجمالي الموظفين',
+    'employees.doctors': 'أطباء',
+    'employees.active': 'نشط',
+    'employees.averageSalary': 'متوسط الراتب',
+    'employees.addEmployee': 'إضافة موظف',
+    'employees.commission': 'عمولة',
+    'employees.hireDate': 'تاريخ التعيين',
+
+    // ── Attendance Page ─────────────────────────────────────────────
+    'attendance.totalAttendance': 'إجمالي الحضور',
+    'attendance.present': 'حاضر',
+    'attendance.late': 'متأخر',
+    'attendance.absent': 'غائب',
+    'attendance.checkIn': 'تسجيل حضور',
+    'attendance.checkOut': 'تسجيل انصراف',
+    'attendance.workingHours': 'ساعات العمل',
+
+    // ── Payroll Page ────────────────────────────────────────────────
+    'payroll.totalPayroll': 'إجمالي الرواتب',
+    'payroll.paid': 'مدفوع',
+    'payroll.pending': 'معلق',
+    'payroll.averageSalary': 'متوسط الراتب',
+    'payroll.generatePayroll': 'إنشاء كشف رواتب',
+    'payroll.paymentProgress': 'تقدم الدفع',
+
+    // ── Expenses Page ───────────────────────────────────────────────
+    'expenses.totalExpenses': 'إجمالي المصروفات',
+    'expenses.thisMonth': 'هذا الشهر',
+    'expenses.averageDaily': 'متوسط يومي',
+    'expenses.addExpense': 'إضافة مصروف',
+    'expenses.category': 'الفئة',
+    'expenses.amount': 'المبلغ',
+    'expenses.date': 'التاريخ',
+    'expenses.description': 'الوصف',
+
+    // ── Roles Page ──────────────────────────────────────────────────
+    'roles.totalRoles': 'إجمالي الأدوار',
+    'roles.permissions': 'الصلاحيات',
+    'roles.addRole': 'إضافة دور',
+    'roles.customRoles': 'أدوار مخصصة',
+    'roles.systemRoles': 'أدوار النظام',
+
     // ── Footer / Branding ───────────────────────────────────────────
     'brand.name': 'نظام إدارة عيادات الأسنان',
     'brand.copyright': '© 2025 DCMS - نظام إدارة عيادات الأسنان',
@@ -503,6 +565,68 @@ export const translations: Record<string, Record<string, string>> = {
     'settings.securityPrivacy': 'Security & Privacy',
     'settings.dataStatistics': 'Data Statistics',
     'settings.language': 'Language',
+
+    // ── Clinics Page ────────────────────────────────────────────────
+    'clinics.totalClinics': 'Total Clinics',
+    'clinics.active': 'Active',
+    'clinics.archived': 'Archived',
+    'clinics.totalPatients': 'Total Patients',
+    'clinics.addClinic': 'Add Clinic',
+    'clinics.open': 'Open',
+    'clinics.closed': 'Closed',
+    'clinics.workingHoursToday': "Today's Working Hours",
+
+    // ── Services Page ───────────────────────────────────────────────
+    'services.totalServices': 'Total Services',
+    'services.active': 'Active',
+    'services.averagePrice': 'Average Price',
+    'services.totalValue': 'Total Value',
+    'services.addService': 'Add Service',
+    'services.cardView': 'Cards',
+    'services.tableView': 'Table',
+
+    // ── Employees Page ──────────────────────────────────────────────
+    'employees.totalEmployees': 'Total Employees',
+    'employees.doctors': 'Doctors',
+    'employees.active': 'Active',
+    'employees.averageSalary': 'Average Salary',
+    'employees.addEmployee': 'Add Employee',
+    'employees.commission': 'Commission',
+    'employees.hireDate': 'Hire Date',
+
+    // ── Attendance Page ─────────────────────────────────────────────
+    'attendance.totalAttendance': 'Total Attendance',
+    'attendance.present': 'Present',
+    'attendance.late': 'Late',
+    'attendance.absent': 'Absent',
+    'attendance.checkIn': 'Check In',
+    'attendance.checkOut': 'Check Out',
+    'attendance.workingHours': 'Working Hours',
+
+    // ── Payroll Page ────────────────────────────────────────────────
+    'payroll.totalPayroll': 'Total Payroll',
+    'payroll.paid': 'Paid',
+    'payroll.pending': 'Pending',
+    'payroll.averageSalary': 'Average Salary',
+    'payroll.generatePayroll': 'Generate Payroll',
+    'payroll.paymentProgress': 'Payment Progress',
+
+    // ── Expenses Page ───────────────────────────────────────────────
+    'expenses.totalExpenses': 'Total Expenses',
+    'expenses.thisMonth': 'This Month',
+    'expenses.averageDaily': 'Daily Average',
+    'expenses.addExpense': 'Add Expense',
+    'expenses.category': 'Category',
+    'expenses.amount': 'Amount',
+    'expenses.date': 'Date',
+    'expenses.description': 'Description',
+
+    // ── Roles Page ──────────────────────────────────────────────────
+    'roles.totalRoles': 'Total Roles',
+    'roles.permissions': 'Permissions',
+    'roles.addRole': 'Add Role',
+    'roles.customRoles': 'Custom Roles',
+    'roles.systemRoles': 'System Roles',
 
     // ── Footer / Branding ───────────────────────────────────────────
     'brand.name': 'Dental Clinic Management System',

@@ -20,6 +20,20 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 import { Checkbox } from '@/components/ui/checkbox'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { Progress } from '@/components/ui/progress'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import {
   Shield,
   Plus,
@@ -42,19 +56,28 @@ import {
   CreditCard,
   Package,
   CalendarDays,
+  BarChart3,
+  Database,
+  ChevronDown,
+  ChevronUp,
+  GitCompare,
+  Check,
+  X,
+  Monitor,
 } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
 
-const permissionModules = [
-  { name: 'patients', label: 'المرضى', permissions: ['patients.create', 'patients.read', 'patients.update', 'patients.delete', 'patients.archive'] },
-  { name: 'appointments', label: 'المواعيد', permissions: ['appointments.create', 'appointments.read', 'appointments.update', 'appointments.delete', 'appointments.cancel'] },
-  { name: 'finance', label: 'المالية', permissions: ['finance.create', 'finance.read', 'finance.update', 'finance.delete'] },
-  { name: 'inventory', label: 'المخزون', permissions: ['inventory.create', 'inventory.read', 'inventory.update', 'inventory.delete'] },
-  { name: 'employees', label: 'الموظفين', permissions: ['employees.create', 'employees.read', 'employees.update', 'employees.delete'] },
-  { name: 'clinics', label: 'العيادات', permissions: ['clinics.create', 'clinics.read', 'clinics.update', 'clinics.delete'] },
-  { name: 'services', label: 'الخدمات', permissions: ['services.create', 'services.read', 'services.update', 'services.delete'] },
-  { name: 'reports', label: 'التقارير', permissions: ['reports.read', 'reports.export'] },
-  { name: 'settings', label: 'الإعدادات', permissions: ['settings.read', 'settings.update'] },
+// ── Permission groups with icons ─────────────────────────────────────
+const permissionGroups = [
+  { name: 'patients', label: 'المرضى', icon: Users, permissions: ['patients.create', 'patients.read', 'patients.update', 'patients.delete', 'patients.archive'] },
+  { name: 'appointments', label: 'المواعيد', icon: CalendarDays, permissions: ['appointments.create', 'appointments.read', 'appointments.update', 'appointments.delete', 'appointments.cancel'] },
+  { name: 'finance', label: 'المالية', icon: CreditCard, permissions: ['finance.create', 'finance.read', 'finance.update', 'finance.delete'] },
+  { name: 'inventory', label: 'المخزون', icon: Package, permissions: ['inventory.create', 'inventory.read', 'inventory.update', 'inventory.delete'] },
+  { name: 'employees', label: 'الموظفين', icon: UserCog, permissions: ['employees.create', 'employees.read', 'employees.update', 'employees.delete'] },
+  { name: 'clinics', label: 'العيادات', icon: Settings, permissions: ['clinics.create', 'clinics.read', 'clinics.update', 'clinics.delete'] },
+  { name: 'reports', label: 'التقارير', icon: BarChart3, permissions: ['reports.read', 'reports.export'] },
+  { name: 'settings', label: 'الإعدادات', icon: Settings, permissions: ['settings.read', 'settings.update'] },
+  { name: 'system', label: 'النظام', icon: Monitor, permissions: ['services.create', 'services.read', 'services.update', 'services.delete'] },
 ]
 
 const permissionLabels: Record<string, string> = {
@@ -94,7 +117,7 @@ const permissionLabels: Record<string, string> = {
   'settings.update': 'تحديث',
 }
 
-// ── Module icons ─────────────────────────────────────────────────────
+// ── Module icons (for backward compat) ────────────────────────────────
 const moduleIconMap: Record<string, React.ElementType> = {
   patients: Users,
   appointments: CalendarDays,
@@ -105,10 +128,14 @@ const moduleIconMap: Record<string, React.ElementType> = {
   services: Stethoscope,
   reports: Download,
   settings: Settings,
+  system: Monitor,
 }
 
 // ── System roles ─────────────────────────────────────────────────────
 const SYSTEM_ROLES = ['SUPER_ADMIN', 'DOCTOR', 'EMPLOYEE']
+
+// Count total permissions across all groups
+const TOTAL_PERMISSIONS = permissionGroups.reduce((sum, g) => sum + g.permissions.length, 0)
 
 // ── Stat Card ────────────────────────────────────────────────────────
 function StatCard({ icon: Icon, label, value, gradient }: {
@@ -138,6 +165,7 @@ export function RolesPage() {
   const [showForm, setShowForm] = useState(false)
   const [editingRole, setEditingRole] = useState<any>(null)
   const [searchQuery, setSearchQuery] = useState('')
+  const [showCompare, setShowCompare] = useState(false)
 
   const { data: roles, isLoading } = useQuery({
     queryKey: ['roles', currentClinicId],
@@ -226,29 +254,10 @@ export function RolesPage() {
     )
   }, [roles, searchQuery])
 
-  // ── Get permissions for a role grouped by module ───────────────────
+  // ── Get permissions for a role ────────────────────────────────────
   const getRolePermissionNames = (role: any): string[] => {
     if (!role.permissions) return []
     return role.permissions.map((p: any) => p.permission?.name || p.permissionId)
-  }
-
-  // ── Group permissions by module for a role ─────────────────────────
-  const getPermissionsByModule = (role: any) => {
-    const permNames = getRolePermissionNames(role)
-    const grouped: { module: string; label: string; count: number; total: number }[] = []
-    
-    for (const mod of permissionModules) {
-      const matched = mod.permissions.filter(p => permNames.includes(p))
-      if (matched.length > 0) {
-        grouped.push({
-          module: mod.name,
-          label: mod.label,
-          count: matched.length,
-          total: mod.permissions.length,
-        })
-      }
-    }
-    return grouped
   }
 
   // ── Is system role ─────────────────────────────────────────────────
@@ -270,16 +279,26 @@ export function RolesPage() {
           <ShieldCheck className="w-6 h-6 text-emerald-600" />
           الأدوار والصلاحيات
         </h2>
-        <Button
-          className="bg-emerald-600 hover:bg-emerald-700"
-          onClick={() => {
-            setEditingRole(null)
-            setShowForm(true)
-          }}
-        >
-          <Plus className="w-4 h-4 ml-1" />
-          إضافة دور
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            className="gap-1.5"
+            onClick={() => setShowCompare(true)}
+          >
+            <GitCompare className="w-4 h-4" />
+            مقارنة الأدوار
+          </Button>
+          <Button
+            className="bg-emerald-600 hover:bg-emerald-700"
+            onClick={() => {
+              setEditingRole(null)
+              setShowForm(true)
+            }}
+          >
+            <Plus className="w-4 h-4 ml-1" />
+            إضافة دور
+          </Button>
+        </div>
       </div>
 
       {/* ── Summary Statistics ──────────────────────────────────────── */}
@@ -362,9 +381,10 @@ export function RolesPage() {
           {filteredRoles.map((role: any, index: number) => {
             const isSys = isSystemRole(role)
             const RoleIcon = getRoleIcon(role)
-            const permByModule = getPermissionsByModule(role)
-            const permCount = role.permissions?.length || 0
-            
+            const permNames = getRolePermissionNames(role)
+            const permCount = permNames.length
+            const permPercent = TOTAL_PERMISSIONS > 0 ? Math.round((permCount / TOTAL_PERMISSIONS) * 100) : 0
+
             return (
               <Card
                 key={role.id}
@@ -417,39 +437,49 @@ export function RolesPage() {
                     </div>
                   </div>
 
-                  {/* ── Permissions by Module ──────────────────────────── */}
-                  {permByModule.length > 0 && (
-                    <div className="mb-3">
-                      <div className="flex items-center gap-1.5 mb-2">
-                        <Lock className="w-3.5 h-3.5 text-muted-foreground" />
-                        <span className="text-xs font-medium text-muted-foreground">الصلاحيات</span>
-                        <Badge variant="outline" className="text-[10px] h-5 px-1.5 ml-1">
-                          {permCount}
-                        </Badge>
-                      </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {permByModule.map((mod) => {
-                          const ModIcon = moduleIconMap[mod.module] || Shield
-                          return (
-                            <div
-                              key={mod.module}
-                              className={`
-                                flex items-center gap-1 px-2 py-1 rounded-md text-xs
-                                ${isSys
-                                  ? 'bg-teal-50 text-teal-700 dark:bg-teal-950/40 dark:text-teal-300'
-                                  : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
-                                }
-                              `}
-                            >
-                              <ModIcon className="w-3 h-3" />
-                              <span>{mod.label}</span>
-                              <span className="opacity-60">({mod.count}/{mod.total})</span>
-                            </div>
-                          )
-                        })}
-                      </div>
+                  {/* ── Permission Count Badge + Progress ────────────── */}
+                  <div className="mb-3">
+                    <div className="flex items-center justify-between mb-1.5">
+                      <span className="text-xs text-muted-foreground">الصلاحيات</span>
+                      <Badge variant="outline" className="text-[10px] h-5 px-1.5 gap-1">
+                        {permCount}/{TOTAL_PERMISSIONS}
+                      </Badge>
                     </div>
-                  )}
+                    <Progress
+                      value={permPercent}
+                      className={`h-1.5 ${isSys ? '[&>[data-slot=progress-indicator]]:bg-teal-500' : '[&>[data-slot=progress-indicator]]:bg-emerald-500'}`}
+                    />
+                    <p className="text-[10px] text-muted-foreground mt-1">{permPercent}% تغطية</p>
+                  </div>
+
+                  {/* ── Permission Group Pills ────────────────────────── */}
+                  <div className="flex flex-wrap gap-1.5 mb-3">
+                    {permissionGroups.map((group) => {
+                      const groupPermCount = group.permissions.filter(p => permNames.includes(p)).length
+                      const hasActive = groupPermCount > 0
+                      const GroupIcon = group.icon
+                      return (
+                        <div
+                          key={group.name}
+                          className={`
+                            flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px]
+                            ${hasActive
+                              ? isSys
+                                ? 'bg-teal-50 text-teal-700 dark:bg-teal-950/40 dark:text-teal-300'
+                                : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                              : 'bg-muted/50 text-muted-foreground'
+                            }
+                          `}
+                        >
+                          <GroupIcon className="w-3 h-3" />
+                          <span>{group.label}</span>
+                          {hasActive && (
+                            <span className="opacity-70">({groupPermCount}/{group.permissions.length})</span>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
 
                   {/* ── Footer ─────────────────────────────────────────── */}
                   <div className="flex items-center justify-between pt-3 border-t">
@@ -493,10 +523,130 @@ export function RolesPage() {
         }}
         isPending={createMutation.isPending || updateMutation.isPending}
       />
+
+      {/* ── Role Comparison Dialog ──────────────────────────────────── */}
+      <RoleCompareDialog
+        open={showCompare}
+        onOpenChange={setShowCompare}
+        roles={roles || []}
+      />
     </div>
   )
 }
 
+// ── Role Comparison Dialog ────────────────────────────────────────────
+function RoleCompareDialog({
+  open,
+  onOpenChange,
+  roles,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  roles: any[]
+}) {
+  const getRolePermissionNames = (role: any): string[] => {
+    if (!role.permissions) return []
+    return role.permissions.map((p: any) => p.permission?.name || p.permissionId)
+  }
+
+  // All unique permissions across all groups
+  const allPermissions = useMemo(() => {
+    return permissionGroups.flatMap(g => g.permissions)
+  }, [])
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-5xl max-h-[85vh]" dir="rtl">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <GitCompare className="w-5 h-5 text-emerald-600" />
+            مقارنة الأدوار
+          </DialogTitle>
+          <DialogDescription className="sr-only">
+            جدول مقارنة صلاحيات الأدوار
+          </DialogDescription>
+        </DialogHeader>
+        <ScrollArea className="max-h-[65vh]">
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-gradient-to-l from-emerald-50 via-teal-50 to-emerald-50 dark:from-emerald-950/30 dark:via-teal-950/30 dark:to-emerald-950/30">
+                  <TableHead className="sticky right-0 bg-gradient-to-l from-emerald-50 via-teal-50 to-emerald-50 dark:from-emerald-950/30 dark:via-teal-950/30 dark:to-emerald-950/30 min-w-[180px]">الصلاحية</TableHead>
+                  {roles.map((role: any) => (
+                    <TableHead key={role.id} className="text-center min-w-[100px]">
+                      <div className="flex flex-col items-center gap-0.5">
+                        <span className="font-semibold text-xs">{role.name}</span>
+                        <span className="text-[10px] text-muted-foreground">
+                          {getRolePermissionNames(role).length}/{TOTAL_PERMISSIONS}
+                        </span>
+                      </div>
+                    </TableHead>
+                  ))}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {permissionGroups.map((group) => {
+                  const GroupIcon = group.icon
+                  return (
+                    <>
+                      {/* Group header row */}
+                      <TableRow key={`group-${group.name}`} className="bg-muted/30">
+                        <TableCell className="sticky right-0 bg-muted/30 font-semibold" colSpan={1}>
+                          <div className="flex items-center gap-2">
+                            <GroupIcon className="w-4 h-4 text-emerald-600" />
+                            <span>{group.label}</span>
+                          </div>
+                        </TableCell>
+                        {roles.map((role: any) => (
+                          <TableCell key={`group-${group.name}-${role.id}`} className="text-center">
+                            <span className="text-[10px] text-muted-foreground">
+                              {group.permissions.filter(p => getRolePermissionNames(role).includes(p)).length}/{group.permissions.length}
+                            </span>
+                          </TableCell>
+                        ))}
+                      </TableRow>
+                      {/* Permission rows */}
+                      {group.permissions.map((perm) => (
+                        <TableRow key={perm}>
+                          <TableCell className="sticky right-0 bg-background text-xs pr-8">
+                            {permissionLabels[perm] || perm}
+                          </TableCell>
+                          {roles.map((role: any) => {
+                            const hasPermission = getRolePermissionNames(role).includes(perm)
+                            return (
+                              <TableCell key={`${perm}-${role.id}`} className="text-center">
+                                {hasPermission ? (
+                                  <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400">
+                                    <Check className="w-3.5 h-3.5" />
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-red-50 dark:bg-red-900/20 text-red-400 dark:text-red-500">
+                                    <X className="w-3.5 h-3.5" />
+                                  </span>
+                                )}
+                              </TableCell>
+                            )
+                          })}
+                        </TableRow>
+                      ))}
+                    </>
+                  )
+                })}
+              </TableBody>
+            </Table>
+          </div>
+        </ScrollArea>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            إغلاق
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ── Role Form Dialog with Permission Group Cards ─────────────────────
 function RoleFormDialog({
   open,
   onOpenChange,
@@ -513,6 +663,7 @@ function RoleFormDialog({
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [selectedPermissions, setSelectedPermissions] = useState<string[]>([])
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({})
 
   const prevRole = useState(role)[0]
   if (role !== prevRole) {
@@ -527,6 +678,8 @@ function RoleFormDialog({
       setDescription('')
       setSelectedPermissions([])
     }
+    // Reset expanded groups
+    setExpandedGroups({})
   }
 
   const togglePermission = (perm: string) => {
@@ -535,13 +688,17 @@ function RoleFormDialog({
     )
   }
 
-  const toggleModule = (module: typeof permissionModules[0]) => {
+  const toggleModule = (module: typeof permissionGroups[0]) => {
     const allSelected = module.permissions.every((p) => selectedPermissions.includes(p))
     if (allSelected) {
       setSelectedPermissions((prev) => prev.filter((p) => !module.permissions.includes(p)))
     } else {
       setSelectedPermissions((prev) => [...new Set([...prev, ...module.permissions])])
     }
+  }
+
+  const toggleGroupExpand = (groupName: string) => {
+    setExpandedGroups((prev) => ({ ...prev, [groupName]: !prev[groupName] }))
   }
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -578,56 +735,95 @@ function RoleFormDialog({
             <div className="flex items-center justify-between">
               <Label>الصلاحيات</Label>
               <Badge variant="outline" className="text-xs">
-                {selectedPermissions.length} صلاحية محددة
+                {selectedPermissions.length}/{TOTAL_PERMISSIONS} صلاحية محددة
               </Badge>
             </div>
-            <ScrollArea className="h-80 border rounded-lg p-4">
-              {permissionModules.map((module) => {
-                const allSelected = module.permissions.every((p) => selectedPermissions.includes(p))
-                const someSelected = module.permissions.some((p) => selectedPermissions.includes(p))
-                const ModIcon = moduleIconMap[module.name] || Shield
-                
-                return (
-                  <div key={module.name} className="mb-4 last:mb-0">
-                    <div className="flex items-center gap-2 mb-2">
-                      <Checkbox
-                        checked={allSelected}
-                        onCheckedChange={() => toggleModule(module)}
-                      />
-                      <ModIcon className={`w-4 h-4 ${someSelected ? 'text-emerald-600' : 'text-muted-foreground'}`} />
-                      <span className="font-medium text-sm">{module.label}</span>
-                      {someSelected && !allSelected && (
-                        <span className="text-[10px] text-muted-foreground">
-                          ({module.permissions.filter(p => selectedPermissions.includes(p)).length}/{module.permissions.length})
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex flex-wrap gap-2 mr-6">
-                      {module.permissions.map((perm) => {
-                        const isSelected = selectedPermissions.includes(perm)
-                        return (
-                          <label
-                            key={perm}
-                            className={`
-                              flex items-center gap-1.5 text-sm cursor-pointer px-2 py-0.5 rounded-md transition-colors
-                              ${isSelected
-                                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
-                                : 'text-muted-foreground hover:bg-muted'
-                              }
-                            `}
-                          >
-                            <Checkbox
-                              checked={isSelected}
-                              onCheckedChange={() => togglePermission(perm)}
-                            />
-                            <span>{permissionLabels[perm] || perm}</span>
-                          </label>
-                        )
-                      })}
-                    </div>
-                  </div>
-                )
-              })}
+            <ScrollArea className="h-96 border rounded-lg p-3">
+              <div className="space-y-2">
+                {permissionGroups.map((group) => {
+                  const allSelected = group.permissions.every((p) => selectedPermissions.includes(p))
+                  const someSelected = group.permissions.some((p) => selectedPermissions.includes(p))
+                  const activeCount = group.permissions.filter(p => selectedPermissions.includes(p)).length
+                  const isExpanded = expandedGroups[group.name] ?? someSelected
+                  const GroupIcon = group.icon
+
+                  return (
+                    <Collapsible
+                      key={group.name}
+                      open={isExpanded}
+                      onOpenChange={() => toggleGroupExpand(group.name)}
+                      className={`
+                        border rounded-lg transition-colors
+                        ${someSelected
+                          ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50/30 dark:bg-emerald-950/10'
+                          : 'border-border'
+                        }
+                      `}
+                    >
+                      {/* Group Header */}
+                      <CollapsibleTrigger asChild>
+                        <div className="flex items-center gap-2 p-3 cursor-pointer hover:bg-muted/50 rounded-t-lg">
+                          <Checkbox
+                            checked={allSelected}
+                            onCheckedChange={(e) => {
+                              e?.stopPropagation?.()
+                              toggleModule(group)
+                            }}
+                            onClick={(e) => e.stopPropagation()}
+                          />
+                          <div className={`
+                            w-7 h-7 rounded-md flex items-center justify-center
+                            ${someSelected
+                              ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400'
+                              : 'bg-muted text-muted-foreground'
+                            }
+                          `}>
+                            <GroupIcon className="w-4 h-4" />
+                          </div>
+                          <span className="font-medium text-sm flex-1">{group.label}</span>
+                          {someSelected && (
+                            <Badge variant="outline" className="text-[10px] h-5 px-1.5 gap-0.5">
+                              {activeCount}/{group.permissions.length}
+                            </Badge>
+                          )}
+                          {isExpanded ? (
+                            <ChevronUp className="w-4 h-4 text-muted-foreground" />
+                          ) : (
+                            <ChevronDown className="w-4 h-4 text-muted-foreground" />
+                          )}
+                        </div>
+                      </CollapsibleTrigger>
+
+                      {/* Group Content - Permission Toggles */}
+                      <CollapsibleContent>
+                        <div className="px-3 pb-3 flex flex-wrap gap-2">
+                          {group.permissions.map((perm) => {
+                            const isSelected = selectedPermissions.includes(perm)
+                            return (
+                              <label
+                                key={perm}
+                                className={`
+                                  flex items-center gap-1.5 text-sm cursor-pointer px-2 py-1 rounded-md transition-colors
+                                  ${isSelected
+                                    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                                    : 'text-muted-foreground hover:bg-muted'
+                                  }
+                                `}
+                              >
+                                <Checkbox
+                                  checked={isSelected}
+                                  onCheckedChange={() => togglePermission(perm)}
+                                />
+                                <span>{permissionLabels[perm] || perm}</span>
+                              </label>
+                            )
+                          })}
+                        </div>
+                      </CollapsibleContent>
+                    </Collapsible>
+                  )
+                })}
+              </div>
             </ScrollArea>
           </div>
 

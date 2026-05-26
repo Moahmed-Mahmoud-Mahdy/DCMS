@@ -3,6 +3,7 @@
 import { useState, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@/stores/auth-store'
+import { useLanguageStore } from '@/stores/language-store'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -104,6 +105,7 @@ function StockProgress({ quantity, minQuantity }: { quantity: number; minQuantit
 // ── Main Component ───────────────────────────────────────────────────
 export function InventoryPage() {
   const { token, currentClinicId } = useAuthStore()
+  const { t } = useLanguageStore()
   const queryClient = useQueryClient()
   const [showForm, setShowForm] = useState(false)
   const [editingItem, setEditingItem] = useState<any>(null)
@@ -188,7 +190,7 @@ export function InventoryPage() {
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <h2 className="text-2xl font-bold flex items-center gap-2">
           <Boxes className="w-6 h-6 text-emerald-600" />
-          المخزون
+          {t('pages.inventory')}
         </h2>
         <div className="flex items-center gap-2">
           <ExportButton
@@ -225,26 +227,26 @@ export function InventoryPage() {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <StatCard
           icon={Package}
-          label="إجمالي العناصر"
+          label={t('inventory.totalItems')}
           value={inventoryStats.totalItems}
           colorClass="bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
         />
         <StatCard
           icon={TrendingDown}
-          label="مخزون منخفض"
+          label={t('inventory.lowStock')}
           value={inventoryStats.lowStock}
           colorClass="bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300"
           accent={inventoryStats.lowStock > 0 ? 'border-amber-300 dark:border-amber-700' : ''}
         />
         <StatCard
           icon={DollarSign}
-          label="إجمالي القيمة"
+          label={t('inventory.totalValue')}
           value={`${inventoryStats.totalValue.toLocaleString()} ر.س`}
           colorClass="bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300"
         />
         <StatCard
           icon={XCircle}
-          label="نفذ من المخزون"
+          label={t('inventory.outOfStock')}
           value={inventoryStats.outOfStock}
           colorClass="bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-300"
           accent={inventoryStats.outOfStock > 0 ? 'border-red-300 dark:border-red-700' : ''}

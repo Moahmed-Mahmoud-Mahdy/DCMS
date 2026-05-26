@@ -3,6 +3,8 @@
 import { useState, useCallback, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@/stores/auth-store'
+import { useLanguageStore } from '@/stores/language-store'
+import { useTheme } from 'next-themes'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -63,6 +65,12 @@ import {
   Search,
   Stethoscope,
   User,
+  Building2 as Building2Icon,
+  Zap,
+  Package,
+  Wrench,
+  Megaphone,
+  Shield,
 } from 'lucide-react'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell } from 'recharts'
 import { toast } from '@/hooks/use-toast'
@@ -95,6 +103,17 @@ interface FinanceStats {
 
 export function FinancePage() {
   const { token, currentClinicId } = useAuthStore()
+  const { resolvedTheme } = useTheme()
+  const chartTooltipStyle = {
+    borderRadius: '8px',
+    border: `1px solid ${resolvedTheme === 'dark' ? '#374151' : '#e5e7eb'}`,
+    boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
+    backgroundColor: resolvedTheme === 'dark' ? '#1f2937' : '#ffffff',
+    color: resolvedTheme === 'dark' ? '#f3f4f6' : '#111827',
+    direction: 'rtl' as const,
+  }
+  const chartGridColor = resolvedTheme === 'dark' ? '#374151' : '#e5e7eb'
+  const { t } = useLanguageStore()
 
   const { data: summary } = useQuery({
     queryKey: ['finance-summary', currentClinicId],
@@ -137,7 +156,7 @@ export function FinancePage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <h2 className="text-2xl font-bold">المالية</h2>
+        <h2 className="text-2xl font-bold">{t('pages.finance')}</h2>
         <div className="flex items-center gap-2 no-print">
           <Button variant="outline" className="gap-2" onClick={() => window.print()}>
             <Printer className="w-4 h-4" />
@@ -171,7 +190,7 @@ export function FinancePage() {
                 </div>
               </div>
               <p className="text-3xl font-bold">{(financeStats?.summary.totalPayments || 0).toLocaleString()} ر.س</p>
-              <p className="text-sm text-white/80 mt-1">إجمالي المدفوعات</p>
+              <p className="text-sm text-white/80 mt-1">{t('finance.totalRevenue')}</p>
             </div>
           </CardContent>
         </Card>
@@ -188,7 +207,7 @@ export function FinancePage() {
                 </div>
               </div>
               <p className="text-3xl font-bold">{(financeStats?.summary.totalPaid || 0).toLocaleString()} ر.س</p>
-              <p className="text-sm text-white/80 mt-1">المدفوع</p>
+              <p className="text-sm text-white/80 mt-1">{t('finance.paid')}</p>
             </div>
           </CardContent>
         </Card>
@@ -201,11 +220,11 @@ export function FinancePage() {
                 </div>
                 <div className="flex items-center gap-0.5 text-orange-200 text-xs">
                   <AlertCircle className="w-3 h-3" />
-                  <span>متبقي</span>
+                  <span>{t('finance.remaining')}</span>
                 </div>
               </div>
               <p className="text-3xl font-bold">{(financeStats?.summary.totalRemaining || 0).toLocaleString()} ر.س</p>
-              <p className="text-sm text-white/80 mt-1">المتبقي</p>
+              <p className="text-sm text-white/80 mt-1">{t('finance.remaining')}</p>
             </div>
           </CardContent>
         </Card>
@@ -222,7 +241,7 @@ export function FinancePage() {
                 </div>
               </div>
               <p className="text-3xl font-bold">{(financeStats?.summary.totalExpenses || 0).toLocaleString()} ر.س</p>
-              <p className="text-sm text-white/80 mt-1">المصروفات</p>
+              <p className="text-sm text-white/80 mt-1">{t('finance.totalExpenses')}</p>
             </div>
           </CardContent>
         </Card>
@@ -242,16 +261,11 @@ export function FinancePage() {
             {financeStats?.monthlyRevenue && financeStats.monthlyRevenue.length > 0 ? (
               <ResponsiveContainer width="100%" height={280}>
                 <BarChart data={financeStats.monthlyRevenue}>
-                  <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
+                  <CartesianGrid strokeDasharray="3 3" stroke={chartGridColor} className="opacity-30" />
                   <XAxis dataKey="month" tick={{ fontSize: 12 }} />
                   <YAxis tick={{ fontSize: 12 }} />
                   <Tooltip
-                    contentStyle={{
-                      borderRadius: '8px',
-                      border: '1px solid #e5e7eb',
-                      boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
-                      direction: 'rtl',
-                    }}
+                    contentStyle={chartTooltipStyle}
                     formatter={(value: number, name: string) => {
                       if (name === 'revenue') return [`${value.toLocaleString()} ر.س`, 'الإيرادات']
                       return [`${value.toLocaleString()} ر.س`, 'المصروفات']
@@ -310,12 +324,7 @@ export function FinancePage() {
                         ))}
                       </Pie>
                       <Tooltip
-                        contentStyle={{
-                          borderRadius: '8px',
-                          border: '1px solid #e5e7eb',
-                          direction: 'rtl',
-                          fontSize: '12px',
-                        }}
+                        contentStyle={chartTooltipStyle}
                         formatter={(value: number, name: string, props: any) => [
                           `${value} عملية - ${props.payload.total.toLocaleString()} ر.س`,
                           name
@@ -389,15 +398,11 @@ export function FinancePage() {
           <CardContent>
             <ResponsiveContainer width="100%" height={250}>
               <LineChart data={revenueData}>
-                <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
+                <CartesianGrid strokeDasharray="3 3" stroke={chartGridColor} className="opacity-30" />
                 <XAxis dataKey="day" />
                 <YAxis />
                 <Tooltip
-                  contentStyle={{
-                    borderRadius: '8px',
-                    border: '1px solid #e5e7eb',
-                    boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
-                  }}
+                  contentStyle={chartTooltipStyle}
                 />
                 <Line type="monotone" dataKey="revenue" stroke="#10b981" strokeWidth={2} name="الإيرادات" dot={false} />
                 <Line type="monotone" dataKey="expenses" stroke="#ef4444" strokeWidth={2} name="المصروفات" dot={false} />
@@ -1076,10 +1081,38 @@ function PaymentFormDialog({ open, onOpenChange, onSubmit, isPending }: {
 // Expenses Tab
 // ==========================================
 
+// ==========================================
+// Expense Categories
+// ==========================================
+
+const EXPENSE_CATEGORIES = [
+  { value: 'rent', label: 'إيجار', labelEn: 'Rent', icon: Building2Icon, color: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
+  { value: 'utilities', label: 'مرافق', labelEn: 'Utilities', icon: Zap, color: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+  { value: 'supplies', label: 'مستلزمات', labelEn: 'Supplies', icon: Package, color: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400' },
+  { value: 'salary', label: 'رواتب', labelEn: 'Salaries', icon: DollarSign, color: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400' },
+  { value: 'maintenance', label: 'صيانة', labelEn: 'Maintenance', icon: Wrench, color: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400' },
+  { value: 'marketing', label: 'تسويق', labelEn: 'Marketing', icon: Megaphone, color: 'bg-pink-100 text-pink-700 dark:bg-pink-900/30 dark:text-pink-400' },
+  { value: 'insurance', label: 'تأمين', labelEn: 'Insurance', icon: Shield, color: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-400' },
+  { value: 'general', label: 'عام', labelEn: 'General', icon: Receipt, color: 'bg-gray-100 text-gray-700 dark:bg-gray-900/30 dark:text-gray-400' },
+]
+
+const CATEGORY_COLORS_MAP: Record<string, string> = {
+  rent: '#3b82f6',
+  utilities: '#f59e0b',
+  supplies: '#10b981',
+  salary: '#8b5cf6',
+  maintenance: '#f97316',
+  marketing: '#ec4899',
+  insurance: '#06b6d4',
+  general: '#6b7280',
+}
+
 function ExpensesTab() {
   const { token, currentClinicId } = useAuthStore()
+  const { t, language } = useLanguageStore()
   const queryClient = useQueryClient()
   const [showForm, setShowForm] = useState(false)
+  const [categoryFilter, setCategoryFilter] = useState<string>('all')
 
   const { data: expenses, isLoading } = useQuery({
     queryKey: ['expenses', currentClinicId],
@@ -1113,31 +1146,184 @@ function ExpensesTab() {
     onError: (err) => { toast({ title: 'خطأ', description: err.message, variant: 'destructive' }) },
   })
 
-  const categoryLabels: Record<string, string> = {
-    supplies: 'مستلزمات',
-    salary: 'رواتب',
-    rent: 'إيجار',
-    utilities: 'خدمات',
-    other: 'أخرى',
+  // Filtered expenses by category
+  const filteredExpenses = useMemo(() => {
+    if (!expenses) return []
+    if (categoryFilter === 'all') return expenses
+    return expenses.filter((e: any) => (e.category || 'general') === categoryFilter)
+  }, [expenses, categoryFilter])
+
+  // Expense stats
+  const expenseStats = useMemo(() => {
+    const all = expenses || []
+    const totalExpenses = all.reduce((sum: number, e: any) => sum + (e.amount || 0), 0)
+    const now = new Date()
+    const thisMonth = all.filter((e: any) => {
+      const d = new Date(e.date)
+      return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear()
+    })
+    const thisMonthTotal = thisMonth.reduce((sum: number, e: any) => sum + (e.amount || 0), 0)
+    const daysInMonth = now.getDate()
+    const dailyAvg = daysInMonth > 0 ? thisMonthTotal / daysInMonth : 0
+    return { totalExpenses, thisMonthTotal, dailyAvg }
+  }, [expenses])
+
+  // Category breakdown for donut chart
+  const categoryBreakdown = useMemo(() => {
+    const all = expenses || []
+    const map: Record<string, number> = {}
+    for (const e of all) {
+      const cat = e.category || 'general'
+      map[cat] = (map[cat] || 0) + (e.amount || 0)
+    }
+    return Object.entries(map).map(([key, value]) => ({
+      name: language === 'en'
+        ? EXPENSE_CATEGORIES.find(c => c.value === key)?.labelEn || key
+        : EXPENSE_CATEGORIES.find(c => c.value === key)?.label || key,
+      value,
+      color: CATEGORY_COLORS_MAP[key] || '#6b7280',
+      key,
+    })).sort((a, b) => b.value - a.value)
+  }, [expenses, language])
+
+  const getCategoryLabel = (cat: string) => {
+    const found = EXPENSE_CATEGORIES.find(c => c.value === cat)
+    if (!found) return cat
+    return language === 'en' ? found.labelEn : found.label
+  }
+
+  const getCategoryIcon = (cat: string) => {
+    const found = EXPENSE_CATEGORIES.find(c => c.value === cat)
+    return found?.icon || Receipt
+  }
+
+  const getCategoryColor = (cat: string) => {
+    const found = EXPENSE_CATEGORIES.find(c => c.value === cat)
+    return found?.color || 'bg-gray-100 text-gray-700 dark:bg-gray-900/30 dark:text-gray-400'
   }
 
   return (
     <>
       <div className="flex items-center justify-between mb-4">
-        <h3 className="text-lg font-semibold">المصروفات</h3>
+        <h3 className="text-lg font-semibold">{t('expenses.totalExpenses')}</h3>
         <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setShowForm(true)}>
           <Plus className="w-4 h-4 ml-1" />
-          إضافة مصروف
+          {t('expenses.addExpense')}
         </Button>
       </div>
 
+      {/* Expense Stats Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
+        <Card className="overflow-hidden border-0 shadow-sm">
+          <CardContent className="p-0">
+            <div className="bg-gradient-to-br from-red-400 to-red-500 p-4 text-white">
+              <p className="text-2xl font-bold">{expenseStats.totalExpenses.toLocaleString()} ر.س</p>
+              <p className="text-sm text-white/80">{t('expenses.totalExpenses')}</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card className="overflow-hidden border-0 shadow-sm">
+          <CardContent className="p-0">
+            <div className="bg-gradient-to-br from-orange-400 to-orange-500 p-4 text-white">
+              <p className="text-2xl font-bold">{expenseStats.thisMonthTotal.toLocaleString()} ر.س</p>
+              <p className="text-sm text-white/80">{t('expenses.thisMonth')}</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card className="overflow-hidden border-0 shadow-sm">
+          <CardContent className="p-0">
+            <div className="bg-gradient-to-br from-amber-400 to-amber-500 p-4 text-white">
+              <p className="text-2xl font-bold">{Math.round(expenseStats.dailyAvg).toLocaleString()} ر.س</p>
+              <p className="text-sm text-white/80">{t('expenses.averageDaily')}</p>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Category Filter + Category Breakdown Donut */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
+        {/* Category Filter */}
+        <div className="lg:col-span-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+              <SelectTrigger className="w-44">
+                <SelectValue placeholder={t('expenses.category')} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{language === 'en' ? 'All Categories' : 'جميع الفئات'}</SelectItem>
+                {EXPENSE_CATEGORIES.map((cat) => (
+                  <SelectItem key={cat.value} value={cat.value}>
+                    <div className="flex items-center gap-2">
+                      <cat.icon className="w-3.5 h-3.5" />
+                      {language === 'en' ? cat.labelEn : cat.label}
+                    </div>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        {/* Category Breakdown Mini Donut Chart */}
+        {categoryBreakdown.length > 0 && (
+          <Card className="shadow-sm">
+            <CardHeader className="pb-1 pt-3 px-4">
+              <CardTitle className="text-sm font-medium flex items-center gap-1.5">
+                <BarChart3 className="w-4 h-4 text-emerald-600" />
+                {language === 'en' ? 'Category Breakdown' : 'توزيع الفئات'}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="px-4 pb-3">
+              <div className="flex items-center gap-3">
+                <div className="w-24 h-24 shrink-0">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={categoryBreakdown}
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={25}
+                        outerRadius={40}
+                        paddingAngle={2}
+                        dataKey="value"
+                        strokeWidth={0}
+                      >
+                        {categoryBreakdown.map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={entry.color} />
+                        ))}
+                      </Pie>
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+                <div className="flex-1 space-y-1 max-h-24 overflow-y-auto custom-scrollbar">
+                  {categoryBreakdown.slice(0, 4).map((item) => {
+                    const total = expenseStats.totalExpenses || 1
+                    const pct = Math.round((item.value / total) * 100)
+                    return (
+                      <div key={item.key} className="flex items-center justify-between text-xs">
+                        <div className="flex items-center gap-1.5">
+                          <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
+                          <span className="truncate">{item.name}</span>
+                        </div>
+                        <span className="font-medium tabular-nums">{pct}%</span>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+      </div>
+
+      {/* Expenses Table */}
       {isLoading ? (
         <div className="space-y-3">{[1, 2, 3].map((i) => <Skeleton key={i} className="h-14" />)}</div>
-      ) : !expenses || expenses.length === 0 ? (
+      ) : !filteredExpenses || filteredExpenses.length === 0 ? (
         <Card className="shadow-sm">
           <CardContent className="py-12 text-center text-muted-foreground">
             <Receipt className="w-12 h-12 mx-auto mb-3 opacity-20" />
-            <p>لا توجد مصروفات</p>
+            <p>{language === 'en' ? 'No expenses' : 'لا توجد مصروفات'}</p>
           </CardContent>
         </Card>
       ) : (
@@ -1146,23 +1332,30 @@ function ExpensesTab() {
             <Table>
               <TableHeader>
                 <TableRow className="bg-gradient-to-l from-emerald-50 via-teal-50 to-emerald-50 dark:from-emerald-950/20 dark:via-teal-950/20 dark:to-emerald-950/20">
-                  <TableHead>المبلغ</TableHead>
-                  <TableHead>الفئة</TableHead>
-                  <TableHead>الوصف</TableHead>
-                  <TableHead>التاريخ</TableHead>
+                  <TableHead>{t('expenses.amount')}</TableHead>
+                  <TableHead>{t('expenses.category')}</TableHead>
+                  <TableHead>{t('expenses.description')}</TableHead>
+                  <TableHead>{t('expenses.date')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {(expenses || []).map((e: any, idx: number) => (
-                  <TableRow key={e.id} className={idx % 2 === 1 ? 'bg-muted/30' : ''}>
-                    <TableCell className="font-medium text-red-600 dark:text-red-400">{e.amount?.toLocaleString()} ر.س</TableCell>
-                    <TableCell>
-                      <Badge variant="secondary">{categoryLabels[e.category] || e.category}</Badge>
-                    </TableCell>
-                    <TableCell>{e.description || '-'}</TableCell>
-                    <TableCell>{e.date ? new Date(e.date).toLocaleDateString('ar') : '-'}</TableCell>
-                  </TableRow>
-                ))}
+                {filteredExpenses.map((e: any, idx: number) => {
+                  const cat = e.category || 'general'
+                  const CatIcon = getCategoryIcon(cat)
+                  return (
+                    <TableRow key={e.id} className={idx % 2 === 1 ? 'bg-muted/30' : ''}>
+                      <TableCell className="font-medium text-red-600 dark:text-red-400">{e.amount?.toLocaleString()} ر.س</TableCell>
+                      <TableCell>
+                        <span className={`inline-flex items-center gap-1.5 text-xs px-2 py-1 rounded-full font-medium ${getCategoryColor(cat)}`}>
+                          <CatIcon className="w-3 h-3" />
+                          {getCategoryLabel(cat)}
+                        </span>
+                      </TableCell>
+                      <TableCell>{e.description || '-'}</TableCell>
+                      <TableCell>{e.date ? new Date(e.date).toLocaleDateString('ar') : '-'}</TableCell>
+                    </TableRow>
+                  )
+                })}
               </TableBody>
             </Table>
           </div>
@@ -1186,7 +1379,8 @@ function ExpensesTab() {
 function ExpenseFormDialog({ open, onOpenChange, onSubmit, isPending }: {
   open: boolean; onOpenChange: (o: boolean) => void; onSubmit: (d: any) => void; isPending: boolean
 }) {
-  const [form, setForm] = useState({ amount: 0, category: 'supplies', description: '', date: new Date().toISOString().split('T')[0] })
+  const { language } = useLanguageStore()
+  const [form, setForm] = useState({ amount: 0, category: 'general', description: '', date: new Date().toISOString().split('T')[0] })
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -1197,41 +1391,60 @@ function ExpenseFormDialog({ open, onOpenChange, onSubmit, isPending }: {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md" dir="rtl">
         <DialogHeader>
-          <DialogTitle>إضافة مصروف</DialogTitle>
-          <DialogDescription className="sr-only">نموذج إضافة مصروف جديد</DialogDescription>
+          <DialogTitle className="flex items-center gap-2">
+            <Plus className="w-5 h-5 text-emerald-600" />
+            {language === 'en' ? 'Add Expense' : 'إضافة مصروف'}
+          </DialogTitle>
+          <DialogDescription className="sr-only">
+            {language === 'en' ? 'Form to add a new expense' : 'نموذج إضافة مصروف جديد'}
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label>المبلغ *</Label>
+              <Label>{language === 'en' ? 'Amount *' : 'المبلغ *'}</Label>
               <Input type="number" value={form.amount} onChange={(e) => setForm({ ...form, amount: parseFloat(e.target.value) || 0 })} dir="ltr" required />
             </div>
             <div className="space-y-2">
-              <Label>الفئة</Label>
-              <Select value={form.category} onValueChange={(v) => setForm({ ...form, category: v })}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="supplies">مستلزمات</SelectItem>
-                  <SelectItem value="salary">رواتب</SelectItem>
-                  <SelectItem value="rent">إيجار</SelectItem>
-                  <SelectItem value="utilities">خدمات</SelectItem>
-                  <SelectItem value="other">أخرى</SelectItem>
-                </SelectContent>
-              </Select>
+              <Label>{language === 'en' ? 'Date' : 'التاريخ'}</Label>
+              <Input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} dir="ltr" />
             </div>
           </div>
           <div className="space-y-2">
-            <Label>الوصف</Label>
-            <Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={2} />
+            <Label>{language === 'en' ? 'Category' : 'الفئة'}</Label>
+            <div className="grid grid-cols-2 gap-2">
+              {EXPENSE_CATEGORIES.map((cat) => {
+                const isSelected = form.category === cat.value
+                return (
+                  <button
+                    key={cat.value}
+                    type="button"
+                    onClick={() => setForm({ ...form, category: cat.value })}
+                    className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-sm transition-all ${
+                      isSelected
+                        ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-900/20 ring-1 ring-emerald-500'
+                        : 'border-border hover:border-emerald-300 dark:hover:border-emerald-700'
+                    }`}
+                  >
+                    <span className={`inline-flex items-center justify-center w-6 h-6 rounded-md ${cat.color}`}>
+                      <cat.icon className="w-3.5 h-3.5" />
+                    </span>
+                    <span className="truncate">{language === 'en' ? cat.labelEn : cat.label}</span>
+                  </button>
+                )
+              })}
+            </div>
           </div>
           <div className="space-y-2">
-            <Label>التاريخ</Label>
-            <Input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} dir="ltr" />
+            <Label>{language === 'en' ? 'Description' : 'الوصف'}</Label>
+            <Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={2} />
           </div>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>إلغاء</Button>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              {language === 'en' ? 'Cancel' : 'إلغاء'}
+            </Button>
             <Button type="submit" className="bg-emerald-600 hover:bg-emerald-700" disabled={isPending}>
-              {isPending ? 'جاري الحفظ...' : 'إنشاء'}
+              {isPending ? '...' : language === 'en' ? 'Create' : 'إنشاء'}
             </Button>
           </DialogFooter>
         </form>

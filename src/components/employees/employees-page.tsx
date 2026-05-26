@@ -39,6 +39,8 @@ import {
   Calendar,
   Phone,
   Percent,
+  Star,
+  Crown,
 } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
 
@@ -117,6 +119,54 @@ export function EmployeesPage() {
     enabled: !!currentClinicId,
   })
 
+  // Fetch performance data
+  const { data: performanceData } = useQuery({
+    queryKey: ['employees-performance', currentClinicId],
+    queryFn: async () => {
+      const res = await fetch(`/api/employees/performance?clinicId=${currentClinicId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) return []
+      return res.json() as Promise<{
+        employeeId: string
+        completedAppointments: number
+        totalAppointments: number
+        totalRevenue: number
+        completionRate: number
+        rating: number
+      }[]>
+    },
+    enabled: !!currentClinicId,
+  })
+
+  // Build performance map
+  const performanceMap = useMemo(() => {
+    const map: Record<string, {
+      completedAppointments: number
+      totalAppointments: number
+      totalRevenue: number
+      completionRate: number
+      rating: number
+    }> = {}
+    for (const p of (performanceData || [])) {
+      map[p.employeeId] = p
+    }
+    return map
+  }, [performanceData])
+
+  // Find top performer (highest completion rate with at least 1 appointment)
+  const topPerformerId = useMemo(() => {
+    let topId: string | null = null
+    let topRate = 0
+    for (const p of (performanceData || [])) {
+      if (p.totalAppointments > 0 && p.completionRate > topRate) {
+        topRate = p.completionRate
+        topId = p.employeeId
+      }
+    }
+    return topId
+  }, [performanceData])
+
   // Compute stats
   const stats = useMemo(() => {
     const all = employees || []
@@ -162,6 +212,7 @@ export function EmployeesPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['employees'] })
+      queryClient.invalidateQueries({ queryKey: ['employees-performance'] })
       setShowForm(false)
       setEditingEmployee(null)
       toast({ title: 'تم إضافة الموظف بنجاح' })
@@ -189,6 +240,7 @@ export function EmployeesPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['employees'] })
+      queryClient.invalidateQueries({ queryKey: ['employees-performance'] })
       setShowForm(false)
       setEditingEmployee(null)
       toast({ title: 'تم تحديث الموظف بنجاح' })
@@ -325,18 +377,26 @@ export function EmployeesPage() {
                 const roleColor = getRoleColor(role)
                 const avatarGradient = getAvatarGradient(role)
                 const empName = emp.user?.name || emp.name || 'م'
+                const perf = performanceMap[emp.id]
+                const isTopPerformer = emp.id === topPerformerId
                 return (
                   <Card
                     key={emp.id}
-                    className={`hover:shadow-lg transition-all duration-300 overflow-hidden animate-fade-in-up group ${
-                      emp.isActive
+                    className={`
+                      hover:shadow-lg transition-all duration-300 overflow-hidden animate-fade-in-up group
+                      ${isTopPerformer
+                        ? 'ring-2 ring-amber-400 dark:ring-amber-600 border-amber-200 dark:border-amber-800'
+                        : ''
+                      }
+                      ${emp.isActive
                         ? 'hover:border-emerald-200 dark:hover:border-emerald-800'
                         : 'opacity-75'
-                    }`}
+                      }
+                    `}
                     style={{ animationDelay: `${index * 60}ms` }}
                   >
                     {/* Gradient Top Strip */}
-                    <div className={`h-1.5 bg-gradient-to-l ${avatarGradient}`} />
+                    <div className={`h-1.5 bg-gradient-to-l ${isTopPerformer ? 'from-amber-400 via-yellow-400 to-amber-500' : avatarGradient}`} />
                     <CardContent className="p-4">
                       <div className="flex items-start justify-between mb-3">
                         <div className="flex items-center gap-3">
@@ -345,7 +405,15 @@ export function EmployeesPage() {
                             {empName.charAt(0)}
                           </div>
                           <div>
-                            <h3 className="font-semibold">{empName}</h3>
+                            <div className="flex items-center gap-1.5">
+                              <h3 className="font-semibold">{empName}</h3>
+                              {isTopPerformer && (
+                                <Badge className="text-[10px] bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 gap-0.5 px-1.5 py-0">
+                                  <Crown className="w-3 h-3" />
+                                  أفضل أداء
+                                </Badge>
+                              )}
+                            </div>
                             <p className="text-xs text-muted-foreground" dir="ltr">{emp.user?.email}</p>
                           </div>
                         </div>
@@ -392,6 +460,24 @@ export function EmployeesPage() {
                           </div>
                         )}
                       </div>
+
+                      {/* Performance Stats Pills */}
+                      {perf && perf.totalAppointments > 0 && (
+                        <div className="flex flex-wrap gap-1.5 mt-3 pt-3 border-t">
+                          <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 text-[10px] font-medium">
+                            <CheckCircle className="w-3 h-3" />
+                            {perf.completedAppointments} مكتمل
+                          </div>
+                          <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-teal-50 dark:bg-teal-900/20 text-teal-700 dark:text-teal-400 text-[10px] font-medium">
+                            <DollarSign className="w-3 h-3" />
+                            {perf.totalRevenue.toLocaleString()} ر.س
+                          </div>
+                          <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 text-[10px] font-medium">
+                            <Star className="w-3 h-3" />
+                            {perf.rating}/5
+                          </div>
+                        </div>
+                      )}
 
                       <div className="flex items-center gap-2 mt-3 pt-3 border-t">
                         <Button

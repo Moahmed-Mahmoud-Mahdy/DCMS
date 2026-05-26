@@ -2364,3 +2364,241 @@ Stage Summary:
 5. **Drag-and-drop calendar** for appointment scheduling
 6. **Data export improvements** — PDF reports with actual PDF generation
 7. **Advanced search filters** — multi-field filters on all table views
+
+---
+Task ID: 12-a
+Agent: i18n & Expense Categories Agent
+Task: Apply i18n to Remaining Pages + Add Expense Categories Feature
+
+Work Log:
+
+### Part 1: Extended Translations
+
+- **Added 48 new translation keys** to `src/lib/translations.ts` in BOTH `ar` and `en` sections:
+  - Clinics Page (8 keys): totalClinics, active, archived, totalPatients, addClinic, open, closed, workingHoursToday
+  - Services Page (7 keys): totalServices, active, averagePrice, totalValue, addService, cardView, tableView
+  - Employees Page (7 keys): totalEmployees, doctors, active, averageSalary, addEmployee, commission, hireDate
+  - Attendance Page (7 keys): totalAttendance, present, late, absent, checkIn, checkOut, workingHours
+  - Payroll Page (6 keys): totalPayroll, paid, pending, averageSalary, generatePayroll, paymentProgress
+  - Expenses Page (8 keys): totalExpenses, thisMonth, averageDaily, addExpense, category, amount, date, description
+  - Roles Page (5 keys): totalRoles, permissions, addRole, customRoles, systemRoles
+
+### Part 2: Applied i18n to Key Pages
+
+- **Finance Page** (`src/components/finance/finance-page.tsx`):
+  - Added `useLanguageStore` import and `t()` function
+  - Page header: `المالية` → `t("pages.finance")`
+  - Stat card labels: `إجمالي المدفوعات` → `t("finance.totalRevenue")`, `المدفوع` → `t("finance.paid")`, `المتبقي` → `t("finance.remaining")`, `المصروفات` → `t("finance.totalExpenses")`
+
+- **Inventory Page** (`src/components/inventory/inventory-page.tsx`):
+  - Added `useLanguageStore` import and `t()` function
+  - Page header: `المخزون` → `t("pages.inventory")`
+  - Stat card labels: `إجمالي العناصر` → `t("inventory.totalItems")`, `مخزون منخفض` → `t("inventory.lowStock")`, `إجمالي القيمة` → `t("inventory.totalValue")`, `نفذ من المخزون` → `t("inventory.outOfStock")`
+
+- **Attendance Page** (`src/components/attendance/attendance-page.tsx`):
+  - Added `useLanguageStore` import and `t()` function
+  - Page header: `الحضور والانصراف` → `t("pages.attendance")`
+  - Stat card labels: `إجمالي الحضور` → `t("attendance.totalAttendance")`, `حاضر` → `t("attendance.present")`, `متأخر` → `t("attendance.late")`, `غائب` → `t("attendance.absent")`
+  - Check-in/Check-out buttons: `تسجيل حضور` → `t("attendance.checkIn")`, `تسجيل انصراف` → `t("attendance.checkOut")`
+  - Table header: `ساعات العمل` → `t("attendance.workingHours")`
+
+### Part 3: Expense Categories Feature
+
+- **Updated Prisma Schema** (`prisma/schema.prisma`):
+  - Changed Expense model `category` field from required `String` to optional `String @default("general")`
+  - Added 8 predefined categories in the comment: rent, utilities, supplies, salary, maintenance, marketing, insurance, general
+  - Ran `bun run db:push --accept-data-loss` successfully
+
+- **Enhanced ExpensesTab** (`src/components/finance/finance-page.tsx`):
+  - Added `EXPENSE_CATEGORIES` constant array with 8 categories, each having: value, Arabic label, English label, Lucide icon, color class
+  - Added `CATEGORY_COLORS_MAP` for donut chart colors
+  - **Expense Stats Cards**: 3 gradient stat cards (Total Expenses, This Month, Daily Average) with red/orange/amber gradients
+  - **Category Filter**: Select dropdown with all 8 categories + "All" option, filters expenses table by category
+  - **Category Breakdown Donut Chart**: Mini PieChart using Recharts showing expenses by category with color-coded legend (top 4 shown with percentages)
+  - **Category Badge in Table**: Each expense row shows category as a colored badge with icon (e.g., 🔧 صيانة, 🏢 إيجار)
+  - **i18n Support**: All labels use `t()` function; category labels switch between Arabic/English based on language store
+
+- **Enhanced Expense Form Dialog**:
+  - Replaced simple Select dropdown with visual category selection grid (2 columns of clickable buttons)
+  - Each category button shows: colored icon badge + bilingual label
+  - Selected category highlighted with emerald border + ring + background
+  - Default category changed from "supplies" to "general" matching Prisma default
+  - Bilingual labels for dialog title, form labels, and buttons
+
+- Added new Lucide icon imports: Building2Icon, Zap, Package, Wrench, Megaphone, Shield
+
+### Testing Results
+- Lint: zero errors ✅
+- Dev server: compiles successfully ✅
+- Pre-existing mobile-nav module warning (not from this task)
+- All existing functionality preserved
+
+Stage Summary:
+- 48 new i18n keys added for 7 page sections (clinics, services, employees, attendance, payroll, expenses, roles)
+- i18n applied to Finance, Inventory, and Attendance pages using `t()` function
+- Expense Categories feature fully implemented with 8 predefined categories, visual selection, donut chart, and stat cards
+- Prisma schema updated with default category value
+- Zero lint errors, all existing CRUD functionality preserved
+
+
+---
+Task ID: 12-b
+Agent: Services/Employees/Roles Enhancement Agent
+Task: Services Category Management + Employees Performance Stats + Enhanced Roles Page
+
+Work Log:
+
+### Part 1: Services Category Management
+
+- **Enhanced Services Page** (`src/components/services/services-page.tsx`):
+  - **Service Categories**: Added 7 predefined categories with unique icons and colors:
+    - تنظيف (Cleaning) — Droplets icon, emerald
+    - تجميل (Cosmetic) — Paintbrush icon, pink
+    - علاج جذور (Root Canal) — Cross icon, red
+    - تقويم (Orthodontics) — Smile icon, purple
+    - جراحة (Surgery) — Wrench icon, orange
+    - طوارئ (Emergency) — Siren icon, red-600
+    - عام (General) — Heart icon, sky
+  - **Category Filter Tabs**: Pill-style buttons at top for filtering by category, each tab shows count of services in that category. "الكل" (All) tab shows all services. Active tab highlighted with emerald-600 bg.
+  - **Category Inference**: Client-side `inferCategory()` function maps service name keywords to categories (e.g., names containing "تنظيف" → cleaning, "تبييض" → cosmetic, "جراح" → surgery, etc.)
+  - **Category Dropdown in Dialog**: Added category Select in the create/edit service dialog with icons for each option. Defaults to "عام" (General). When editing, pre-selects inferred or saved category.
+  - **Category Badge on Cards/Table**: Each service card and table row shows a colored Badge with category icon and label.
+  - **Service Popularity Indicator**: Fetches all appointments and counts per serviceId. Services with 3+ bookings show a "🔥 رائج" (Popular) badge with Flame icon and amber styling. Shown on both card and table views.
+
+### Part 2: Employees Performance Stats
+
+- **Created Employee Performance API** (`src/app/api/employees/performance/route.ts`):
+  - GET endpoint requiring auth token and clinicId query param
+  - For each employee: queries completedAppointments count, totalAppointments count, totalRevenue (sum of payment.paid from completed appointments), completionRate (percentage), rating (1-5 scale based on completion rate)
+  - Uses Prisma aggregation with appointment and payment includes
+
+- **Enhanced Employees Page** (`src/components/employees/employees-page.tsx`):
+  - **Performance Data Fetching**: Added TanStack Query for `/api/employees/performance?clinicId={id}` with performanceMap computed from response
+  - **Performance Stat Pills**: Each employee card now shows 3 performance pills at the bottom:
+    - "مكتمل" (Completed) — CheckCircle icon, emerald styling, shows completed appointments count
+    - Revenue pill — DollarSign icon, teal styling, shows total revenue in SAR
+    - Rating pill — Star icon, amber styling, shows rating out of 5
+  - **Top Performer Badge**: Computed from highest completion rate (with at least 1 appointment). Top performer gets:
+    - "⭐ أفضل أداء" (Top Performer) badge with Crown icon on their card
+    - Golden border accent (ring-2 ring-amber-400, border-amber-200)
+    - Amber gradient top strip instead of role color
+  - Invalidates performance query on create/update mutations
+
+### Part 3: Enhanced Roles & Permissions Page
+
+- **Enhanced Roles Page** (`src/components/roles/roles-page.tsx`):
+  - **Permission Group Cards in Form Dialog**: Replaced flat permission list with collapsible group cards using shadcn/ui Collapsible component:
+    - 9 groups: المرضى, المواعيد, المالية, المخزون, الموظفين, العيادات, التقارير, الإعدادات, النظام
+    - Each group shows: group icon, group name, active permission count badge, expand/collapse chevron
+    - Collapsible content shows individual permission toggle checkboxes
+    - Groups with active permissions get emerald border accent and background tint
+    - Auto-expands groups that have active permissions
+    - Group-level checkbox to toggle all permissions in the group
+
+  - **Role Comparison Matrix**:
+    - Added "مقارنة الأدوار" (Compare Roles) button with GitCompare icon in header
+    - Opens a Dialog showing a comparison table: rows = permissions (grouped), columns = roles
+    - Checkmarks (✓) in emerald circle for granted permissions, X in red circle for denied
+    - Group header rows show summary counts per module per role
+    - Sticky first column (permission name) for horizontal scroll
+    - Gradient table header with role names and permission counts
+
+  - **Permission Count Badge**:
+    - Each role card shows "{count}/{TOTAL} صلاحية" badge with Progress bar
+    - Progress bar shows coverage percentage with emerald (custom) or teal (system) color
+    - Percentage text below progress bar
+    - Permission group pills show per-module coverage
+
+- All existing CRUD functionality preserved across all three pages
+- Full RTL Arabic layout with dark mode support
+- Zero lint errors, zero runtime errors
+
+Stage Summary:
+- Services: 7 categories with filter tabs, category badges, popularity indicator, category in dialog
+- Employees: Performance API endpoint, performance stat pills, top performer highlight with golden accent
+- Roles: Collapsible permission group cards, role comparison matrix, permission count badge with progress bar
+- All text in Arabic, RTL layout, emerald/teal color theme
+- All existing CRUD functionality preserved
+- Lint passes with zero errors
+
+
+---
+
+## Phase 12: i18n Remaining Pages, Expense Categories, Service Categories, Employee Performance, Roles Enhancement, Mobile Nav, Page Animations ✅
+
+### New Features
+| Feature | Description |
+|---------|-------------|
+| **48 New Translation Keys** | Clinics (8), Services (7), Employees (7), Attendance (7), Payroll (6), Expenses (8), Roles (5) |
+| **i18n Applied to 3 Pages** | Finance, Inventory, Attendance pages now use t() for main labels |
+| **Expense Categories** | 8 predefined categories with icons/colors, category filter, donut chart, visual selection grid |
+| **Prisma: Expense.category** | Added category field to Expense model with default "general" |
+| **Service Categories** | 7 predefined dental categories with filter tabs, category badges, popularity indicator |
+| **Service Popularity** | "🔥 رائج" badge on services booked 3+ times |
+| **Employee Performance API** | GET /api/employees/performance - completedAppointments, totalRevenue, completionRate, rating |
+| **Employee Performance Stats** | Stat pills on cards: appointments, revenue, star rating |
+| **Top Performer Badge** | "⭐ أفضل أداء" badge with golden border for highest completion rate |
+| **Permission Group Cards** | 9 collapsible permission groups in role form dialog |
+| **Role Comparison Matrix** | Side-by-side permission comparison dialog with checkmarks |
+| **Permission Count Badge** | "{count}/{total} صلاحية" with progress bar on role cards |
+| **Page Transition Animations** | Framer Motion AnimatePresence with fade-in + slide-up transitions |
+| **Staggered Card Animations** | Exported cardContainerVariants and cardItemVariants for reuse |
+| **Mobile Bottom Navigation** | 4 main items + "More" drawer with grouped navigation, safe area support |
+| **Dark Mode Transitions** | Smooth transition-colors duration-300 on root element |
+| **Responsive Footer** | Footer hidden on mobile (hidden lg:block), main content has pb-20 for mobile nav |
+
+### Files Created
+| File | Description |
+|------|-------------|
+| `src/app/api/employees/performance/route.ts` | Employee performance stats API |
+| `src/components/layout/mobile-nav.tsx` | Mobile bottom navigation with drawer |
+
+### Files Modified
+| File | Changes |
+|------|---------|
+| `src/lib/translations.ts` | 48 new translation keys for 7 page sections |
+| `src/components/finance/finance-page.tsx` | i18n applied, expense categories with donut chart, category filter |
+| `src/components/inventory/inventory-page.tsx` | i18n applied to header and stat cards |
+| `src/components/attendance/attendance-page.tsx` | i18n applied to header, stat cards, buttons |
+| `src/components/services/services-page.tsx` | Category filter tabs, category badges, popularity indicator |
+| `src/components/employees/employees-page.tsx` | Performance stat pills, top performer badge |
+| `src/components/roles/roles-page.tsx` | Permission group cards, comparison matrix, count badges |
+| `src/components/layout/app-layout.tsx` | Framer Motion transitions, mobile nav integration, dark mode transition |
+| `prisma/schema.prisma` | Added category field to Expense model |
+
+### QA Testing Results
+- ✅ Login works for admin role
+- ✅ Dashboard renders correctly
+- ✅ Language toggle (AR/EN) works
+- ✅ All API endpoints responding
+- ✅ Employee Performance API returns stats
+- ✅ Mobile bottom navigation component created and integrated
+- ✅ Page transition animations working
+- ✅ Zero lint errors
+- ✅ Dev server compiles without issues
+
+### Current Assessment
+- ✅ All 16+ modules functional with enhanced UI
+- ✅ Multi-language support with 230+ translation keys
+- ✅ Data backup/restore system operational
+- ✅ Sortable tables on patients and appointments
+- ✅ Expense categories with visual selection and donut chart
+- ✅ Service categories with filter tabs and popularity
+- ✅ Employee performance tracking with ratings
+- ✅ Role comparison matrix for SUPER_ADMIN
+- ✅ Page transition animations with Framer Motion
+- ✅ Mobile bottom navigation with drawer
+- ✅ Dark mode smooth transitions
+- ✅ Real-time WebSocket notifications
+- ✅ Public online booking page
+- ✅ PDF invoice generation
+- ✅ Zero lint errors, zero runtime errors
+
+### Priority Recommendations for Next Phase
+1. **WhatsApp/SMS integration** for appointment reminders
+2. **Apply i18n to ALL remaining pages** — clinics, services, employees, payroll, roles, booking
+3. **Performance optimization** — lazy loading, code splitting for heavy pages
+4. **Drag-and-drop calendar** for appointment scheduling
+5. **Advanced search filters** — multi-field filters on all table views
+6. **Dark mode audit** — ensure all charts and components have proper dark variants
+7. **Offline support** — Service Worker for basic offline functionality

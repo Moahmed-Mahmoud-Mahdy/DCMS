@@ -38,6 +38,8 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 import { ScrollText } from 'lucide-react'
 import { useLanguageStore } from '@/stores/language-store'
 import { toast } from 'sonner'
+import { motion } from 'framer-motion'
+import { useTheme } from 'next-themes'
 
 const APPOINTMENT_COLORS: Record<string, string> = {
   COMPLETED: '#10b981',
@@ -189,6 +191,26 @@ export function DashboardPage() {
 
   const greeting = getGreeting()
 
+  // Staggered animation variants for stat cards
+  const cardContainerVariants = {
+    animate: { transition: { staggerChildren: 0.05 } },
+  }
+  const cardItemVariants = {
+    initial: { opacity: 0, y: 15 },
+    animate: { opacity: 1, y: 0, transition: { duration: 0.3, ease: [0.25, 0.46, 0.45, 0.94] } },
+  }
+
+  // Dark mode-aware chart tooltip style
+  const { resolvedTheme } = useTheme()
+  const chartTooltipStyle = {
+    borderRadius: '8px',
+    border: `1px solid ${resolvedTheme === 'dark' ? '#374151' : '#e5e7eb'}`,
+    boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
+    backgroundColor: resolvedTheme === 'dark' ? '#1f2937' : '#ffffff',
+    color: resolvedTheme === 'dark' ? '#f3f4f6' : '#111827',
+  }
+  const chartGridColor = resolvedTheme === 'dark' ? '#374151' : '#e5e7eb'
+
   // Activity action icons and colors
   const getActivityStyle = (action: string, module: string) => {
     const actionMap: Record<string, { icon: React.ElementType; color: string; bg: string }> = {
@@ -254,7 +276,12 @@ export function DashboardPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <motion.div
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
+          variants={cardContainerVariants}
+          initial="initial"
+          animate="animate"
+        >
           <StatCard
             title={t('dashboard.totalDoctors')}
             value={stats?.totalDoctors ?? 0}
@@ -315,7 +342,7 @@ export function DashboardPage() {
             trend={{ value: 3, isUp: false }}
             onClick={() => navigate('expenses')}
           />
-        </div>
+        </motion.div>
 
         {/* Revenue chart and Appointment Status Donut side by side */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -329,15 +356,11 @@ export function DashboardPage() {
               {revenueData && revenueData.length > 0 ? (
                 <ResponsiveContainer width="100%" height={320}>
                   <LineChart data={revenueData}>
-                    <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
+                    <CartesianGrid strokeDasharray="3 3" stroke={chartGridColor} className="opacity-30" />
                     <XAxis dataKey="day" />
                     <YAxis />
                     <Tooltip
-                      contentStyle={{
-                        borderRadius: '8px',
-                        border: '1px solid #e5e7eb',
-                        boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
-                      }}
+                      contentStyle={chartTooltipStyle}
                     />
                     <Line type="monotone" dataKey="revenue" stroke="#10b981" strokeWidth={2} name={t('finance.revenue')} dot={false} />
                     <Line type="monotone" dataKey="expenses" stroke="#ef4444" strokeWidth={2} name={t('finance.expenses')} dot={false} />
@@ -375,12 +398,7 @@ export function DashboardPage() {
                           ))}
                         </Pie>
                         <Tooltip
-                          contentStyle={{
-                            borderRadius: '8px',
-                            border: '1px solid #e5e7eb',
-                            boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
-                            fontSize: '12px',
-                          }}
+                          contentStyle={chartTooltipStyle}
                           formatter={(value: number, name: string) => [value, name]}
                         />
                       </PieChart>
@@ -426,12 +444,7 @@ export function DashboardPage() {
                     <LineChart data={patientGrowthData}>
                       <XAxis dataKey="day" tick={{ fontSize: 10 }} axisLine={false} tickLine={false} />
                       <Tooltip
-                        contentStyle={{
-                          borderRadius: '8px',
-                          border: '1px solid #e5e7eb',
-                          boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
-                          fontSize: '12px',
-                        }}
+                        contentStyle={chartTooltipStyle}
                         formatter={(value: number) => [value, t('dashboard.newPatients')]}
                       />
                       <Line
@@ -567,7 +580,12 @@ export function DashboardPage() {
       </div>
 
       {/* Main Stat Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      <motion.div
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4"
+        variants={cardContainerVariants}
+        initial="initial"
+        animate="animate"
+      >
         <StatCard
           title={t('dashboard.totalClinics')}
           value={stats?.totalClinics ?? 0}
@@ -617,7 +635,7 @@ export function DashboardPage() {
           trend={{ value: (stats?.lowStockAlerts ?? 0) > 0 ? 1 : 0, isUp: false }}
           onClick={() => navigate('inventory')}
         />
-      </div>
+      </motion.div>
 
       {/* Patient Quick Stats - 3 Mini Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -809,12 +827,7 @@ export function DashboardPage() {
                         ))}
                       </Pie>
                       <Tooltip
-                        contentStyle={{
-                          borderRadius: '8px',
-                          border: '1px solid #e5e7eb',
-                          boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
-                          fontSize: '12px',
-                        }}
+                        contentStyle={chartTooltipStyle}
                         formatter={(value: number, name: string) => [value, name]}
                       />
                     </PieChart>
@@ -855,15 +868,11 @@ export function DashboardPage() {
             {revenueData && revenueData.length > 0 ? (
               <ResponsiveContainer width="100%" height={380}>
                 <BarChart data={revenueData}>
-                  <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
+                  <CartesianGrid strokeDasharray="3 3" stroke={chartGridColor} className="opacity-30" />
                   <XAxis dataKey="day" />
                   <YAxis />
                   <Tooltip
-                    contentStyle={{
-                      borderRadius: '8px',
-                      border: '1px solid #e5e7eb',
-                      boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
-                    }}
+                    contentStyle={chartTooltipStyle}
                   />
                   <Bar dataKey="revenue" fill="#10b981" name={t('finance.revenue')} radius={[4, 4, 0, 0]} />
                   <Bar dataKey="expenses" fill="#ef4444" name={t('finance.expenses')} radius={[4, 4, 0, 0]} />
@@ -891,12 +900,7 @@ export function DashboardPage() {
                     <LineChart data={revenueData}>
                       <XAxis dataKey="day" tick={{ fontSize: 9 }} axisLine={false} tickLine={false} />
                       <Tooltip
-                        contentStyle={{
-                          borderRadius: '8px',
-                          border: '1px solid #e5e7eb',
-                          boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
-                          fontSize: '11px',
-                        }}
+                        contentStyle={chartTooltipStyle}
                         formatter={(value: number) => [`${value.toLocaleString()} ر.س`, t('finance.revenue')]}
                       />
                       <Line
@@ -1073,6 +1077,11 @@ export function DashboardPage() {
   )
 }
 
+const statCardItemVariants = {
+  initial: { opacity: 0, y: 15 },
+  animate: { opacity: 1, y: 0, transition: { duration: 0.3, ease: [0.25, 0.46, 0.45, 0.94] } },
+}
+
 function StatCard({
   title,
   value,
@@ -1093,6 +1102,7 @@ function StatCard({
   onClick?: () => void
 }) {
   return (
+    <motion.div variants={statCardItemVariants}>
     <Card
       className="cursor-pointer hover:shadow-lg transition-all duration-300 hover:-translate-y-0.5 hover:scale-[1.01] overflow-hidden border-0"
       onClick={onClick}
@@ -1115,6 +1125,7 @@ function StatCard({
         </div>
       </CardContent>
     </Card>
+    </motion.div>
   )
 }
 

@@ -19,6 +19,8 @@ import {
   Sun,
   Check,
   ArrowLeft,
+  ChevronDown,
+  Globe,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -54,6 +56,7 @@ import {
 import { useTheme } from 'next-themes'
 import { useLanguageStore } from '@/stores/language-store'
 import { LanguageToggle } from '@/components/layout/language-toggle'
+import { motion, AnimatePresence } from 'framer-motion'
 
 const pageTitlesMap: Record<Page, string> = {
   dashboard: 'pages.dashboard',
@@ -115,10 +118,11 @@ export function Header({ onMenuToggle }: HeaderProps) {
   const logoutMutation = useLogout()
   const queryClient = useQueryClient()
   const { theme, setTheme } = useTheme()
-  const { t, language, dir } = useLanguageStore()
+  const { t, dir, language } = useLanguageStore()
   const [scrolled, setScrolled] = useState(false)
   const { open: searchOpen, setOpen: setSearchOpen } = useGlobalSearchShortcut()
   const [notifOpen, setNotifOpen] = useState(false)
+  const [mobilePanelOpen, setMobilePanelOpen] = useState(false)
 
   const pageTitles: Record<Page, string> = Object.fromEntries(
     Object.entries(pageTitlesMap).map(([key, val]) => [key, t(val)])
@@ -272,13 +276,13 @@ export function Header({ onMenuToggle }: HeaderProps) {
       {/* Spacer */}
       <div className="flex-1" />
 
-      {/* Clinic Selector - full-width on mobile, fixed width on desktop */}
+      {/* Desktop: Clinic Selector */}
       {(user?.role === 'DOCTOR' || user?.role === 'SUPER_ADMIN') && clinics && clinics.length > 0 && (
         <Select
           value={currentClinicId || ''}
           onValueChange={handleClinicChange}
         >
-          <SelectTrigger className="w-full sm:w-44 h-11 sm:h-9 min-w-0 sm:min-w-[176px]">
+          <SelectTrigger className="hidden md:flex w-44 h-9 min-w-[176px]">
             <Building2 className="w-4 h-4 text-emerald-600 ml-1 shrink-0" />
             <SelectValue placeholder={t('common.chooseClinic')} />
           </SelectTrigger>
@@ -292,7 +296,7 @@ export function Header({ onMenuToggle }: HeaderProps) {
         </Select>
       )}
 
-      {/* Search Trigger */}
+      {/* Desktop: Search Trigger */}
       <button
         type="button"
         onClick={() => setSearchOpen(true)}
@@ -305,24 +309,21 @@ export function Header({ onMenuToggle }: HeaderProps) {
         </kbd>
       </button>
 
-      {/* Mobile search trigger - touch-friendly 44px target */}
+      {/* Mobile: More button to open slide-down panel */}
       <Button
         variant="ghost"
         size="icon"
         className="md:hidden h-11 w-11 shrink-0"
-        onClick={() => setSearchOpen(true)}
+        onClick={() => setMobilePanelOpen(!mobilePanelOpen)}
       >
-        <Search className="w-5 h-5" />
+        <ChevronDown className={`w-5 h-5 transition-transform duration-200 ${mobilePanelOpen ? 'rotate-180' : ''}`} />
       </Button>
 
-      {/* Global Search Dialog */}
-      <GlobalSearch open={searchOpen} onOpenChange={setSearchOpen} />
-
-      {/* Theme Toggle - touch-friendly on mobile */}
+      {/* Desktop: Theme Toggle */}
       <Button
         variant="ghost"
         size="icon"
-        className="h-9 w-9 sm:h-11 sm:w-11"
+        className="hidden sm:flex h-9 w-9"
         onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
       >
         <Sun className="h-4 w-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
@@ -330,16 +331,18 @@ export function Header({ onMenuToggle }: HeaderProps) {
         <span className="sr-only">{t('common.toggleTheme')}</span>
       </Button>
 
-      {/* Language Toggle */}
-      <LanguageToggle />
+      {/* Desktop: Language Toggle */}
+      <div className="hidden sm:block">
+        <LanguageToggle />
+      </div>
 
-      {/* ── Notification Bell with Popover ──────────────────────────── */}
+      {/* Desktop: Notification Bell */}
       <Popover open={notifOpen} onOpenChange={setNotifOpen}>
         <PopoverTrigger asChild>
           <Button
             variant="ghost"
             size="icon"
-            className="relative h-11 w-11 sm:h-9 sm:w-9 shrink-0"
+            className="relative h-9 w-9 shrink-0"
           >
             <Bell className={`w-5 h-5 transition-transform ${(notifCount && notifCount > 0) ? 'animate-pulse' : ''}`} />
             {notifCount && notifCount > 0 ? (
@@ -426,7 +429,7 @@ export function Header({ onMenuToggle }: HeaderProps) {
         </PopoverContent>
       </Popover>
 
-      {/* User dropdown - touch-friendly on mobile */}
+      {/* User dropdown */}
       <DropdownMenu dir={dir}>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" className="flex items-center gap-2 px-2 min-h-[44px] sm:min-h-0">
@@ -470,6 +473,70 @@ export function Header({ onMenuToggle }: HeaderProps) {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+
+      {/* Global Search Dialog */}
+      <GlobalSearch open={searchOpen} onOpenChange={setSearchOpen} />
+
+      {/* Mobile Slide-Down Panel - search, clinic selector, theme, language */}
+      <AnimatePresence>
+        {mobilePanelOpen && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2, ease: [0.25, 0.46, 0.45, 0.94] }}
+            className="absolute top-16 left-0 right-0 bg-white dark:bg-gray-900 border-b shadow-lg z-20 overflow-hidden md:hidden"
+          >
+            <div className="p-3 space-y-3">
+              {/* Mobile Search */}
+              <button
+                type="button"
+                onClick={() => { setSearchOpen(true); setMobilePanelOpen(false) }}
+                className="w-full flex items-center gap-2 h-11 px-3 rounded-lg border border-input bg-background hover:bg-accent transition-colors text-sm text-muted-foreground cursor-pointer"
+              >
+                <Search className="w-4 h-4" />
+                <span className="flex-1 text-right">{language === 'ar' ? 'بحث في المرضى، المواعيد...' : 'Search patients, appointments...'}</span>
+              </button>
+
+              {/* Mobile Clinic Selector */}
+              {(user?.role === 'DOCTOR' || user?.role === 'SUPER_ADMIN') && clinics && clinics.length > 0 && (
+                <Select
+                  value={currentClinicId || ''}
+                  onValueChange={(v) => { handleClinicChange(v); setMobilePanelOpen(false) }}
+                >
+                  <SelectTrigger className="w-full h-11">
+                    <Building2 className="w-4 h-4 text-emerald-600 ml-1 shrink-0" />
+                    <SelectValue placeholder={t('common.chooseClinic')} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {clinics.map((clinic) => (
+                      <SelectItem key={clinic.id} value={clinic.id}>
+                        {clinic.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+
+              {/* Mobile Theme + Language row */}
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  className="flex-1 h-11 gap-2 justify-center"
+                  onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+                >
+                  <Sun className="w-4 h-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
+                  <Moon className="absolute h-4 w-4 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
+                  <span className="text-sm">{theme === 'dark' ? (language === 'ar' ? 'الوضع الفاتح' : 'Light Mode') : (language === 'ar' ? 'الوضع الداكن' : 'Dark Mode')}</span>
+                </Button>
+                <div className="flex-1">
+                  <LanguageToggle />
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </header>
   )
 }

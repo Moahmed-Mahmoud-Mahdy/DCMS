@@ -294,7 +294,7 @@ model Expense {
   id          String   @id @default(cuid())
   clinicId    String
   amount      Float
-  category    String   // supplies, salary, rent, utilities, other
+  category    String   @default("general") // rent, utilities, supplies, salary, maintenance, marketing, insurance, general
   description String?
   date        DateTime @default(now())
   receipt     String?  // receipt image URL
