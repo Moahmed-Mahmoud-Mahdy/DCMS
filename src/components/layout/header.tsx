@@ -21,6 +21,8 @@ import {
   ArrowLeft,
   ChevronDown,
   Globe,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -110,9 +112,11 @@ const notifDotColor: Record<string, string> = {
 
 interface HeaderProps {
   onMenuToggle: () => void
+  isSidebarCollapsed?: boolean
+  onToggleSidebarCollapse?: () => void
 }
 
-export function Header({ onMenuToggle }: HeaderProps) {
+export function Header({ onMenuToggle, isSidebarCollapsed, onToggleSidebarCollapse }: HeaderProps) {
   const { currentPage, navigate } = useNavigationStore()
   const { user, token, currentClinicId, setCurrentClinic } = useAuthStore()
   const logoutMutation = useLogout()
@@ -237,6 +241,19 @@ export function Header({ onMenuToggle }: HeaderProps) {
 
   return (
     <header className={`sticky top-0 z-30 bg-white/80 dark:bg-gray-900/80 backdrop-blur-sm border-b px-3 sm:px-4 lg:px-6 h-16 flex items-center gap-2 sm:gap-4 transition-shadow duration-300 ${scrolled ? 'shadow-md' : ''}`}>
+      {/* Desktop: Sidebar collapse toggle */}
+      {onToggleSidebarCollapse && (
+        <Button
+          variant="ghost"
+          size="icon"
+          className="hidden lg:flex h-9 w-9 shrink-0"
+          onClick={onToggleSidebarCollapse}
+          title={isSidebarCollapsed ? (language === 'ar' ? 'توسيع القائمة (Ctrl+B)' : 'Expand menu (Ctrl+B)') : (language === 'ar' ? 'طي القائمة (Ctrl+B)' : 'Collapse menu (Ctrl+B)')}
+        >
+          {isSidebarCollapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+        </Button>
+      )}
+
       {/* Mobile menu button - touch-friendly 44px target */}
       <Button
         variant="ghost"

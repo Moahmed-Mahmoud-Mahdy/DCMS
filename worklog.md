@@ -3090,3 +3090,34 @@ DCMS is now fully localized to Egyptian context (currency: EGP/ج.م, Egyptian l
 5. **Add data export** — CSV/Excel export for all table data
 6. **Mobile responsive refinements** — further improvements for small screens
 7. **Subscription plans** management for SUPER_ADMIN
+
+---
+Task ID: 11-a
+Agent: Main Agent
+Task: Implement expandable/collapsible sidebar menu
+
+Work Log:
+- Analyzed existing sidebar.tsx: always-expanded on desktop (w-72), overlay on mobile, no collapse functionality
+- Identified shadcn/ui sidebar.tsx primitives exist but are unused
+- Added `isCollapsed` and `onToggleCollapse` props to Sidebar component
+- Implemented collapsed mode: sidebar shrinks from w-72 to w-[72px] showing only icons
+- Added TooltipProvider + Tooltip wrapping for all collapsed-mode icons (RTL-aware side positioning)
+- Added collapse toggle button in sidebar ("طي القائمة" text + PanelLeftClose icon)
+- Added expand toggle button in collapsed sidebar (PanelLeftOpen icon with tooltip)
+- Added sidebar collapse toggle button in header (PanelLeftClose/PanelLeftOpen icon)
+- Added Ctrl+B / Cmd+B keyboard shortcut for toggling sidebar collapse
+- Persisted collapsed state in localStorage (key: sidebar-collapsed)
+- Auto-expand all nav groups when sidebar is collapsed (using computed effectiveCollapsedGroups)
+- Collapsed sidebar shows: logo icon, search icon, expand icon, separator lines for groups, icon-only nav items with tooltips, user avatar with tooltip, theme/logout icon buttons
+- Smooth CSS transition (300ms cubic-bezier) for width change
+- QA tested via agent-browser: all 15 test cases PASS
+- Fixed RTL-aware tooltip side positioning (dir === 'rtl' ? 'left' : 'right')
+- Lint passes with zero errors
+
+Stage Summary:
+- Sidebar now fully supports expand/collapse on desktop with icon-only mode
+- Multiple toggle methods: sidebar button, header button, Ctrl+B shortcut
+- State persisted in localStorage for preference retention
+- All tooltips properly positioned for RTL layout
+- Smooth 300ms animation transition
+- Zero lint errors, no runtime errors
