@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Progress } from '@/components/ui/progress'
 import {
   Table,
   TableBody,
@@ -32,6 +33,9 @@ import {
   SmilePlus,
   Trash2,
   Pencil,
+  Activity,
+  DollarSign,
+  TrendingUp,
 } from 'lucide-react'
 import { DentalChart, type ToothData, type ToothStatus } from '@/components/patients/dental-chart'
 import { TreatmentDialog } from '@/components/patients/treatment-dialog'
@@ -107,7 +111,6 @@ export function PatientDetailPage() {
 
   // Build tooth data map from treatments
   const teethData: ToothData[] = useMemo(() => {
-    // For each tooth that has treatments, determine the worst status
     const toothMap = new Map<number, { status: ToothStatus; treatmentName?: string; notes?: string }>()
 
     const statusPriority: Record<string, number> = {
@@ -136,7 +139,6 @@ export function PatientDetailPage() {
       }
     }
 
-    // Convert to array of ToothData
     return Array.from(toothMap.entries()).map(([number, data]) => ({
       number,
       ...data,
@@ -148,6 +150,85 @@ export function PatientDetailPage() {
     if (!selectedTooth) return []
     return treatments.filter((t: any) => t.toothNo === String(selectedTooth))
   }, [treatments, selectedTooth])
+
+  // Build unified timeline from all patient interactions
+  const timeline = useMemo(() => {
+    const items: Array<{
+      id: string
+      type: 'appointment' | 'treatment' | 'payment'
+      date: Date
+      description: string
+      status?: string
+      icon: React.ElementType
+      color: string
+      bgColor: string
+    }> = []
+
+    for (const apt of appointments || []) {
+      const statusMap: Record<string, string> = {
+        PENDING: 'بانتظار التأكيد',
+        CONFIRMED: 'مؤكد',
+        ARRIVED: 'حضر',
+        IN_TREATMENT: 'تحت العلاج',
+        COMPLETED: 'مكتمل',
+        CANCELLED: 'ملغي',
+        NO_SHOW: 'لم يحضر',
+      }
+      items.push({
+        id: apt.id,
+        type: 'appointment',
+        date: new Date(apt.date),
+        description: `موعد: ${apt.service?.name || apt.serviceName || 'خدمة'}`,
+        status: statusMap[apt.status] || apt.status,
+        icon: CalendarDays,
+        color: 'text-emerald-600 dark:text-emerald-400',
+        bgColor: 'bg-emerald-100 dark:bg-emerald-900/30',
+      })
+    }
+
+    for (const t of treatments) {
+      const statusMap: Record<string, string> = {
+        treated: 'مكتمل',
+        in_progress: 'قيد التنفيذ',
+        needs_attention: 'يحتاج انتباه',
+        scheduled: 'مجدول',
+      }
+      const toothLabel = t.toothNo ? ` سن #${t.toothNo}` : ''
+      items.push({
+        id: t.id,
+        type: 'treatment',
+        date: new Date(t.date),
+        description: `علاج: ${t.service?.name || 'إجراء'}${toothLabel}`,
+        status: statusMap[t.status] || t.status,
+        icon: Stethoscope,
+        color: 'text-blue-600 dark:text-blue-400',
+        bgColor: 'bg-blue-100 dark:bg-blue-900/30',
+      })
+    }
+
+    for (const p of payments || []) {
+      const statusMap: Record<string, string> = {
+        PENDING: 'معلق',
+        PARTIAL: 'جزئي',
+        PAID: 'مدفوع',
+        REFUNDED: 'مسترد',
+      }
+      items.push({
+        id: p.id,
+        type: 'payment',
+        date: new Date(p.createdAt),
+        description: `دفعة: ${p.amount?.toLocaleString() || 0} ر.س`,
+        status: statusMap[p.status] || p.status,
+        icon: CreditCard,
+        color: 'text-amber-600 dark:text-amber-400',
+        bgColor: 'bg-amber-100 dark:bg-amber-900/30',
+      })
+    }
+
+    // Sort by date descending (newest first)
+    items.sort((a, b) => b.date.getTime() - a.date.getTime())
+    return items
+  }, [appointments, treatments, payments])
 
   // Delete treatment mutation
   const queryClient = useQueryClient()
@@ -195,6 +276,19 @@ export function PatientDetailPage() {
     }
   }
 
+  // Calculate age from dateOfBirth
+  const calculateAge = (dateOfBirth: string | null | undefined): string | null => {
+    if (!dateOfBirth) return null
+    const dob = new Date(dateOfBirth)
+    const today = new Date()
+    let age = today.getFullYear() - dob.getFullYear()
+    const monthDiff = today.getMonth() - dob.getMonth()
+    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < dob.getDate())) {
+      age--
+    }
+    return age >= 0 ? String(age) : null
+  }
+
   if (isLoading) {
     return (
       <div className="space-y-6">
@@ -230,6 +324,8 @@ export function PatientDetailPage() {
   const totalPaid = (payments || []).reduce((sum, p) => sum + (p.paid || 0), 0)
   const totalAmount = (payments || []).reduce((sum, p) => sum + (p.amount || 0), 0)
   const totalRemaining = totalAmount - totalPaid
+  const paymentProgress = totalAmount > 0 ? Math.round((totalPaid / totalAmount) * 100) : 0
+  const age = calculateAge(patient.dateOfBirth)
 
   return (
     <div className="space-y-6">
@@ -245,33 +341,46 @@ export function PatientDetailPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Patient Info Card */}
-        <Card className="shadow-sm">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-lg flex items-center gap-2">
-              <User className="w-5 h-5 text-emerald-600" />
-              معلومات المريض
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="w-16 h-16 rounded-full bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center text-2xl font-bold text-emerald-600 mx-auto">
-              {patient.name?.charAt(0)}
-            </div>
-            <div className="text-center">
-              <p className="font-semibold text-lg">{patient.name}</p>
-              <p className="text-sm text-muted-foreground">
-                {patient.gender === 'male' ? 'ذكر' : patient.gender === 'female' ? 'أنثى' : '-'}
-                {patient.dateOfBirth ? ` • ${new Date(patient.dateOfBirth).toLocaleDateString('ar')}` : ''}
+        {/* Enhanced Patient Info Card */}
+        <Card className="shadow-sm overflow-hidden">
+          {/* Gradient Header */}
+          <div className="bg-gradient-to-l from-emerald-500 to-teal-600 p-6 text-white relative">
+            <div className="flex flex-col items-center text-center">
+              <div className="w-20 h-20 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center text-3xl font-bold border-4 border-white/30 shadow-lg mb-3">
+                {patient.name?.charAt(0)}
+              </div>
+              <h3 className="text-xl font-bold">{patient.name}</h3>
+              <p className="text-emerald-100 text-sm mt-1">
+                {patient.gender === 'male' ? 'ذكر' : patient.gender === 'female' ? 'أنثى' : ''}
+                {age ? ` • ${age} سنة` : ''}
               </p>
+              {patient.isArchived ? (
+                <Badge className="mt-2 bg-white/20 text-white border-0 backdrop-blur-sm">مؤرشف</Badge>
+              ) : (
+                <Badge className="mt-2 bg-white/20 text-white border-0 backdrop-blur-sm">نشط</Badge>
+              )}
+            </div>
+          </div>
+
+          <CardContent className="p-5 space-y-4">
+            {/* Patient Since */}
+            <div className="flex items-center gap-2 text-sm bg-emerald-50 dark:bg-emerald-900/20 p-2.5 rounded-lg">
+              <CalendarDays className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span className="text-muted-foreground">مريض منذ:</span>
+              <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                {new Date(patient.createdAt).toLocaleDateString('ar', { year: 'numeric', month: 'long', day: 'numeric' })}
+              </span>
             </div>
 
-            <div className="space-y-3 pt-3 border-t">
+            {/* Contact Info */}
+            <div className="space-y-3">
               <InfoRow icon={Phone} label="الهاتف" value={patient.phone} dir="ltr" />
               {patient.phone2 && <InfoRow icon={Phone} label="هاتف إضافي" value={patient.phone2} dir="ltr" />}
               {patient.email && <InfoRow icon={Mail} label="البريد" value={patient.email} dir="ltr" />}
               {patient.address && <InfoRow icon={MapPin} label="العنوان" value={patient.address} />}
             </div>
 
+            {/* Medical Notes */}
             {patient.medicalNotes && (
               <div className="pt-3 border-t">
                 <div className="flex items-center gap-2 mb-1">
@@ -284,6 +393,7 @@ export function PatientDetailPage() {
               </div>
             )}
 
+            {/* Allergies */}
             {patient.allergies && (
               <div className="pt-3 border-t">
                 <div className="flex items-center gap-2 mb-1">
@@ -295,10 +405,32 @@ export function PatientDetailPage() {
                 </p>
               </div>
             )}
+
+            {/* Financial Summary Row */}
+            <div className="pt-3 border-t">
+              <p className="text-sm font-medium mb-3 flex items-center gap-1.5">
+                <DollarSign className="w-4 h-4 text-emerald-600" />
+                الملخص المالي
+              </p>
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <div className="bg-muted/50 p-2 rounded-lg">
+                  <p className="text-xs text-muted-foreground">الإجمالي</p>
+                  <p className="text-sm font-bold">{totalAmount.toLocaleString()}</p>
+                </div>
+                <div className="bg-green-50 dark:bg-green-900/20 p-2 rounded-lg">
+                  <p className="text-xs text-muted-foreground">المدفوع</p>
+                  <p className="text-sm font-bold text-green-600 dark:text-green-400">{totalPaid.toLocaleString()}</p>
+                </div>
+                <div className="bg-red-50 dark:bg-red-900/20 p-2 rounded-lg">
+                  <p className="text-xs text-muted-foreground">المتبقي</p>
+                  <p className="text-sm font-bold text-red-600 dark:text-red-400">{totalRemaining.toLocaleString()}</p>
+                </div>
+              </div>
+            </div>
           </CardContent>
         </Card>
 
-        {/* Tabs: Appointments, Dental Chart & Payments */}
+        {/* Tabs: Appointments, Dental Chart, Timeline, History, Payments */}
         <div className="lg:col-span-2">
           <Tabs defaultValue="upcoming" dir="rtl">
             <TabsList className="w-full justify-start flex-wrap">
@@ -309,6 +441,10 @@ export function PatientDetailPage() {
               <TabsTrigger value="dental-chart" className="gap-1.5">
                 <SmilePlus className="w-4 h-4" />
                 خريطة الأسنان
+              </TabsTrigger>
+              <TabsTrigger value="timeline" className="gap-1.5">
+                <Activity className="w-4 h-4" />
+                الجدول الزمني
               </TabsTrigger>
               <TabsTrigger value="history" className="gap-1.5">
                 <Stethoscope className="w-4 h-4" />
@@ -535,6 +671,70 @@ export function PatientDetailPage() {
               )}
             </TabsContent>
 
+            {/* Timeline Tab */}
+            <TabsContent value="timeline" className="mt-4">
+              {timeline.length === 0 ? (
+                <EmptyState icon={Activity} message="لا توجد أنشطة مسجلة" />
+              ) : (
+                <Card className="shadow-sm">
+                  <CardContent className="p-6">
+                    <div className="relative">
+                      {/* Timeline vertical line */}
+                      <div className="absolute top-0 bottom-0 right-[19px] w-0.5 bg-gradient-to-b from-emerald-300 via-teal-300 to-muted dark:from-emerald-700 dark:via-teal-700" />
+
+                      <div className="space-y-6">
+                        {timeline.map((item) => {
+                          const Icon = item.icon
+                          return (
+                            <div key={item.id} className="relative flex gap-4 group">
+                              {/* Timeline dot */}
+                              <div className={`relative z-10 w-10 h-10 rounded-full ${item.bgColor} flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform`}>
+                                <Icon className={`w-5 h-5 ${item.color}`} />
+                              </div>
+
+                              {/* Timeline content */}
+                              <div className="flex-1 pb-1">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <p className="font-medium text-sm">{item.description}</p>
+                                  {item.status && (
+                                    <Badge
+                                      variant="secondary"
+                                      className={`text-xs ${
+                                        item.type === 'appointment'
+                                          ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'
+                                          : item.type === 'treatment'
+                                            ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400'
+                                            : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'
+                                      }`}
+                                    >
+                                      {item.status}
+                                    </Badge>
+                                  )}
+                                </div>
+                                <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
+                                  <Clock className="w-3 h-3" />
+                                  {item.date.toLocaleDateString('ar', {
+                                    year: 'numeric',
+                                    month: 'long',
+                                    day: 'numeric',
+                                  })}
+                                  {' • '}
+                                  {item.date.toLocaleTimeString('ar', {
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                  })}
+                                </p>
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+            </TabsContent>
+
             <TabsContent value="history" className="mt-4">
               {pastAppointments.length === 0 ? (
                 <EmptyState icon={Stethoscope} message="لا يوجد سجل علاج" />
@@ -571,27 +771,48 @@ export function PatientDetailPage() {
             </TabsContent>
 
             <TabsContent value="payments" className="mt-4">
-              {/* Payment summary */}
+              {/* Enhanced Payment summary with gradient cards */}
               <div className="grid grid-cols-3 gap-3 mb-4">
-                <Card className="shadow-sm">
-                  <CardContent className="p-3 text-center">
-                    <p className="text-xs text-muted-foreground">إجمالي المبلغ</p>
-                    <p className="text-lg font-bold">{totalAmount.toLocaleString()} ر.س</p>
-                  </CardContent>
+                <Card className="shadow-sm overflow-hidden">
+                  <div className="bg-gradient-to-l from-emerald-500 to-emerald-600 p-3 text-white">
+                    <p className="text-xs text-emerald-100">إجمالي المبلغ</p>
+                    <p className="text-2xl font-bold mt-1">{totalAmount.toLocaleString()}</p>
+                    <p className="text-xs text-emerald-200">ر.س</p>
+                  </div>
                 </Card>
-                <Card className="shadow-sm">
-                  <CardContent className="p-3 text-center">
-                    <p className="text-xs text-muted-foreground">المدفوع</p>
-                    <p className="text-lg font-bold text-green-600">{totalPaid.toLocaleString()} ر.س</p>
-                  </CardContent>
+                <Card className="shadow-sm overflow-hidden">
+                  <div className="bg-gradient-to-l from-green-500 to-green-600 p-3 text-white">
+                    <p className="text-xs text-green-100">المدفوع</p>
+                    <p className="text-2xl font-bold mt-1">{totalPaid.toLocaleString()}</p>
+                    <p className="text-xs text-green-200">ر.س</p>
+                  </div>
                 </Card>
-                <Card className="shadow-sm">
-                  <CardContent className="p-3 text-center">
-                    <p className="text-xs text-muted-foreground">المتبقي</p>
-                    <p className="text-lg font-bold text-red-600">{totalRemaining.toLocaleString()} ر.س</p>
-                  </CardContent>
+                <Card className="shadow-sm overflow-hidden">
+                  <div className="bg-gradient-to-l from-red-500 to-red-600 p-3 text-white">
+                    <p className="text-xs text-red-100">المتبقي</p>
+                    <p className="text-2xl font-bold mt-1">{totalRemaining.toLocaleString()}</p>
+                    <p className="text-xs text-red-200">ر.س</p>
+                  </div>
                 </Card>
               </div>
+
+              {/* Payment Progress Bar */}
+              <Card className="shadow-sm mb-4">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="text-sm font-medium flex items-center gap-1.5">
+                      <TrendingUp className="w-4 h-4 text-emerald-600" />
+                      نسبة السداد
+                    </p>
+                    <span className="text-sm font-bold text-emerald-600">{paymentProgress}%</span>
+                  </div>
+                  <Progress value={paymentProgress} className="h-3" />
+                  <div className="flex justify-between mt-2 text-xs text-muted-foreground">
+                    <span>المدفوع: {totalPaid.toLocaleString()} ر.س</span>
+                    <span>الإجمالي: {totalAmount.toLocaleString()} ر.س</span>
+                  </div>
+                </CardContent>
+              </Card>
 
               {(!payments || payments.length === 0) ? (
                 <EmptyState icon={CreditCard} message="لا توجد مدفوعات" />

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { useNavigationStore, type Page } from '@/stores/navigation-store'
 import { useAuthStore } from '@/stores/auth-store'
 import { usePermissions } from '@/hooks/use-permissions'
@@ -128,6 +128,46 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(
     new Set(navGroups.filter(g => !g.defaultOpen).map(g => g.title))
   )
+  const sidebarRef = useRef<HTMLElement>(null)
+  const touchStartX = useRef<number>(0)
+  const touchCurrentX = useRef<number>(0)
+  const [swipeOffset, setSwipeOffset] = useState(0)
+
+  // Swipe-to-close gesture handler
+  const handleTouchStart = useCallback((e: React.TouchEvent) => {
+    touchStartX.current = e.touches[0].clientX
+    touchCurrentX.current = e.touches[0].clientX
+  }, [])
+
+  const handleTouchMove = useCallback((e: React.TouchEvent) => {
+    const diff = e.touches[0].clientX - touchStartX.current
+    // Only allow swiping to the right (closing in RTL)
+    if (diff > 0) {
+      touchCurrentX.current = e.touches[0].clientX
+      setSwipeOffset(Math.min(diff, 288)) // Max sidebar width offset
+    }
+  }, [])
+
+  const handleTouchEnd = useCallback(() => {
+    const diff = touchCurrentX.current - touchStartX.current
+    // If swiped more than 100px to the right, close sidebar
+    if (diff > 100) {
+      onClose()
+    }
+    setSwipeOffset(0)
+  }, [onClose])
+
+  // Prevent body scroll when sidebar is open on mobile
+  useEffect(() => {
+    if (isOpen) {
+      document.body.style.overflow = 'hidden'
+    } else {
+      document.body.style.overflow = ''
+    }
+    return () => {
+      document.body.style.overflow = ''
+    }
+  }, [isOpen])
 
   const roleLabel = user?.role === 'SUPER_ADMIN' ? 'مدير النظام' : user?.role === 'DOCTOR' ? 'طبيب' : 'موظف'
   const roleColor = user?.role === 'SUPER_ADMIN' ? 'from-purple-500 to-purple-600' : user?.role === 'DOCTOR' ? 'from-emerald-500 to-emerald-600' : 'from-sky-500 to-sky-600'
@@ -160,18 +200,31 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
   return (
     <>
       {/* Mobile overlay */}
-      {isOpen && (
-        <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 lg:hidden"
-          onClick={onClose}
-        />
-      )}
+      <div
+        className={cn(
+          'fixed inset-0 bg-black/60 backdrop-blur-sm z-40 lg:hidden transition-opacity duration-300',
+          isOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        )}
+        onClick={onClose}
+      />
 
       <aside
+        ref={sidebarRef}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
         className={cn(
-          'fixed right-0 top-0 z-50 h-full w-72 bg-gradient-to-b from-emerald-900 to-emerald-950 dark:from-gray-900 dark:to-gray-950 text-white transition-transform duration-300 lg:translate-x-0 lg:static lg:z-auto flex flex-col shadow-xl',
-          isOpen ? 'translate-x-0' : 'translate-x-full lg:translate-x-0'
+          'fixed right-0 top-0 z-50 h-full w-72 bg-gradient-to-b from-emerald-900 to-emerald-950 dark:from-gray-900 dark:to-gray-950 text-white transition-all lg:translate-x-0 lg:static lg:z-auto flex flex-col shadow-xl',
+          isOpen
+            ? 'translate-x-0'
+            : 'translate-x-full lg:translate-x-0',
+          // Spring-like transition on mobile
+          'max-lg:transition-[transform,opacity] max-lg:duration-300 max-lg:ease-[cubic-bezier(0.32,0.72,0,1)]'
         )}
+        style={{
+          transform: swipeOffset > 0 ? `translateX(${swipeOffset}px)` : undefined,
+          transition: swipeOffset > 0 ? 'none' : undefined,
+        }}
       >
         {/* Logo */}
         <div className="flex items-center gap-3 p-5 border-b border-emerald-800/60 dark:border-gray-700/60">

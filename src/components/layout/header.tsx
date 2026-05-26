@@ -160,22 +160,22 @@ export function Header({ onMenuToggle }: HeaderProps) {
   }, [])
 
   return (
-    <header className={`sticky top-0 z-30 bg-white/80 dark:bg-gray-900/80 backdrop-blur-sm border-b px-4 lg:px-6 h-16 flex items-center gap-4 transition-shadow duration-300 ${scrolled ? 'shadow-md' : ''}`}>
-      {/* Mobile menu button */}
+    <header className={`sticky top-0 z-30 bg-white/80 dark:bg-gray-900/80 backdrop-blur-sm border-b px-3 sm:px-4 lg:px-6 h-16 flex items-center gap-2 sm:gap-4 transition-shadow duration-300 ${scrolled ? 'shadow-md' : ''}`}>
+      {/* Mobile menu button - touch-friendly 44px target */}
       <Button
         variant="ghost"
         size="icon"
-        className="lg:hidden"
+        className="lg:hidden h-11 w-11 shrink-0"
         onClick={onMenuToggle}
       >
         <Menu className="w-5 h-5" />
       </Button>
 
-      {/* Breadcrumb */}
-      <Breadcrumb className="hidden sm:flex">
-        <BreadcrumbList>
+      {/* Breadcrumb - hidden on small screens, wraps properly on medium+ */}
+      <Breadcrumb className="hidden sm:flex min-w-0">
+        <BreadcrumbList className="flex-nowrap">
           <BreadcrumbItem>
-            <BreadcrumbLink onClick={() => navigate('dashboard')} className="cursor-pointer">
+            <BreadcrumbLink onClick={() => navigate('dashboard')} className="cursor-pointer whitespace-nowrap">
               الرئيسية
             </BreadcrumbLink>
           </BreadcrumbItem>
@@ -185,7 +185,7 @@ export function Header({ onMenuToggle }: HeaderProps) {
                 <ChevronLeft className="h-4 w-4" />
               </BreadcrumbSeparator>
               <BreadcrumbItem>
-                <BreadcrumbPage>{pageTitles[currentPage]}</BreadcrumbPage>
+                <BreadcrumbPage className="whitespace-nowrap">{pageTitles[currentPage]}</BreadcrumbPage>
               </BreadcrumbItem>
             </>
           )}
@@ -193,21 +193,21 @@ export function Header({ onMenuToggle }: HeaderProps) {
       </Breadcrumb>
 
       {/* Page title on mobile */}
-      <h2 className="text-lg font-semibold lg:hidden">
+      <h2 className="text-base font-semibold sm:hidden truncate max-w-[140px]">
         {pageTitles[currentPage]}
       </h2>
 
       {/* Spacer */}
       <div className="flex-1" />
 
-      {/* Clinic Selector - for DOCTOR and SUPER_ADMIN users */}
+      {/* Clinic Selector - full-width on mobile, fixed width on desktop */}
       {(user?.role === 'DOCTOR' || user?.role === 'SUPER_ADMIN') && clinics && clinics.length > 0 && (
         <Select
           value={currentClinicId || ''}
           onValueChange={handleClinicChange}
         >
-          <SelectTrigger className="w-44 h-9">
-            <Building2 className="w-4 h-4 text-emerald-600 ml-1" />
+          <SelectTrigger className="w-full sm:w-44 h-11 sm:h-9 min-w-0 sm:min-w-[176px]">
+            <Building2 className="w-4 h-4 text-emerald-600 ml-1 shrink-0" />
             <SelectValue placeholder="اختر عيادة" />
           </SelectTrigger>
           <SelectContent>
@@ -233,11 +233,11 @@ export function Header({ onMenuToggle }: HeaderProps) {
         </kbd>
       </button>
 
-      {/* Mobile search trigger */}
+      {/* Mobile search trigger - touch-friendly 44px target */}
       <Button
         variant="ghost"
         size="icon"
-        className="md:hidden h-9 w-9"
+        className="md:hidden h-11 w-11 shrink-0"
         onClick={() => setSearchOpen(true)}
       >
         <Search className="w-5 h-5" />
@@ -246,11 +246,11 @@ export function Header({ onMenuToggle }: HeaderProps) {
       {/* Global Search Dialog */}
       <GlobalSearch open={searchOpen} onOpenChange={setSearchOpen} />
 
-      {/* Theme Toggle */}
+      {/* Theme Toggle - touch-friendly on mobile */}
       <Button
         variant="ghost"
         size="icon"
-        className="h-9 w-9"
+        className="h-9 w-9 sm:h-11 sm:w-11"
         onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
       >
         <Sun className="h-4 w-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
@@ -258,11 +258,11 @@ export function Header({ onMenuToggle }: HeaderProps) {
         <span className="sr-only">تبديل المظهر</span>
       </Button>
 
-      {/* Notifications */}
+      {/* Notifications - touch-friendly on mobile */}
       <Button
         variant="ghost"
         size="icon"
-        className="relative h-9 w-9"
+        className="relative h-11 w-11 sm:h-9 sm:w-9 shrink-0"
         onClick={() => navigate('notifications')}
       >
         <Bell className={`w-5 h-5 ${notifCount && notifCount > 0 ? 'animate-[ring_0.6s_ease-in-out]' : ''}`} />
@@ -273,10 +273,10 @@ export function Header({ onMenuToggle }: HeaderProps) {
         ) : null}
       </Button>
 
-      {/* User dropdown */}
+      {/* User dropdown - touch-friendly on mobile */}
       <DropdownMenu dir="rtl">
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className="flex items-center gap-2 px-2">
+          <Button variant="ghost" className="flex items-center gap-2 px-2 min-h-[44px] sm:min-h-0">
             <Avatar className="h-8 w-8">
               <AvatarFallback className="bg-emerald-100 text-emerald-700 text-sm font-bold">
                 {user?.name?.charAt(0) || 'م'}

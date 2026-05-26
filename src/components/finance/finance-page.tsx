@@ -34,6 +34,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
+import { Separator } from '@/components/ui/separator'
 import {
   CreditCard,
   Receipt,
@@ -44,15 +45,46 @@ import {
   TrendingDown,
   ArrowUpRight,
   ArrowDownRight,
-  Scale,
   BarChart3,
   Building2,
   Lock,
   Printer,
+  FileText,
+  Phone,
+  QrCode,
+  Sparkles,
+  Clock,
+  AlertCircle,
+  Banknote,
+  CreditCard as CardIcon,
+  ArrowRightLeft,
 } from 'lucide-react'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts'
 import { toast } from '@/hooks/use-toast'
 import { ExportButton } from '@/components/ui/export-button'
+
+// ==========================================
+// Types
+// ==========================================
+
+interface FinanceStats {
+  monthlyRevenue: Array<{ month: string; revenue: number; expenses: number }>
+  methodDistribution: {
+    cash: { count: number; total: number }
+    card: { count: number; total: number }
+    transfer: { count: number; total: number }
+  }
+  summary: {
+    totalPayments: number
+    totalPaid: number
+    totalRemaining: number
+    totalExpenses: number
+  }
+}
+
+// ==========================================
+// Main Finance Page
+// ==========================================
 
 export function FinancePage() {
   const { token, currentClinicId } = useAuthStore()
@@ -77,6 +109,18 @@ export function FinancePage() {
       if (!res.ok) return []
       return res.json() as Promise<Array<{ day: string; revenue: number; expenses: number }>>
     },
+  })
+
+  const { data: financeStats } = useQuery({
+    queryKey: ['finance-stats', currentClinicId],
+    queryFn: async () => {
+      const res = await fetch(`/api/finance/stats?clinicId=${currentClinicId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) return null
+      return res.json() as Promise<FinanceStats>
+    },
+    enabled: !!currentClinicId,
   })
 
   const revenue = summary?.revenueToday || 0
@@ -105,8 +149,25 @@ export function FinancePage() {
         </Card>
       ) : (
       <>
-      {/* Summary Cards with gradients */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      {/* Enhanced Summary Cards with gradients */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card className="overflow-hidden border-0 shadow-sm hover:scale-[1.02] transition-transform duration-200">
+          <CardContent className="p-0">
+            <div className="bg-gradient-to-br from-emerald-500 to-emerald-600 p-6 text-white">
+              <div className="flex items-center justify-between mb-3">
+                <div className="w-12 h-12 rounded-xl bg-white/20 flex items-center justify-center">
+                  <DollarSign className="w-6 h-6 text-white" />
+                </div>
+                <div className="flex items-center gap-0.5 text-emerald-200 text-xs">
+                  <BarChart3 className="w-3 h-3" />
+                  <span>إجمالي</span>
+                </div>
+              </div>
+              <p className="text-3xl font-bold">{(financeStats?.summary.totalPayments || 0).toLocaleString()} ر.س</p>
+              <p className="text-sm text-white/80 mt-1">إجمالي المدفوعات</p>
+            </div>
+          </CardContent>
+        </Card>
         <Card className="overflow-hidden border-0 shadow-sm hover:scale-[1.02] transition-transform duration-200">
           <CardContent className="p-0">
             <div className="bg-gradient-to-br from-green-500 to-green-600 p-6 text-white">
@@ -116,11 +177,28 @@ export function FinancePage() {
                 </div>
                 <div className="flex items-center gap-0.5 text-green-200 text-xs">
                   <ArrowUpRight className="w-3 h-3" />
-                  <span>↑ إيرادات</span>
+                  <span>↑ مدفوع</span>
                 </div>
               </div>
-              <p className="text-3xl font-bold">{revenue.toLocaleString()} ر.س</p>
-              <p className="text-sm text-white/80 mt-1">إيرادات اليوم</p>
+              <p className="text-3xl font-bold">{(financeStats?.summary.totalPaid || 0).toLocaleString()} ر.س</p>
+              <p className="text-sm text-white/80 mt-1">المدفوع</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card className="overflow-hidden border-0 shadow-sm hover:scale-[1.02] transition-transform duration-200">
+          <CardContent className="p-0">
+            <div className="bg-gradient-to-br from-orange-400 to-orange-500 p-6 text-white">
+              <div className="flex items-center justify-between mb-3">
+                <div className="w-12 h-12 rounded-xl bg-white/20 flex items-center justify-center">
+                  <Clock className="w-6 h-6 text-white" />
+                </div>
+                <div className="flex items-center gap-0.5 text-orange-200 text-xs">
+                  <AlertCircle className="w-3 h-3" />
+                  <span>متبقي</span>
+                </div>
+              </div>
+              <p className="text-3xl font-bold">{(financeStats?.summary.totalRemaining || 0).toLocaleString()} ر.س</p>
+              <p className="text-sm text-white/80 mt-1">المتبقي</p>
             </div>
           </CardContent>
         </Card>
@@ -136,36 +214,125 @@ export function FinancePage() {
                   <span>↓ مصروفات</span>
                 </div>
               </div>
-              <p className="text-3xl font-bold">{expenses.toLocaleString()} ر.س</p>
-              <p className="text-sm text-white/80 mt-1">مصروفات اليوم</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="overflow-hidden border-0 shadow-sm hover:scale-[1.02] transition-transform duration-200">
-          <CardContent className="p-0">
-            <div className={`bg-gradient-to-br ${net >= 0 ? 'from-emerald-500 to-teal-600' : 'from-orange-500 to-red-500'} p-6 text-white`}>
-              <div className="flex items-center justify-between mb-3">
-                <div className="w-12 h-12 rounded-xl bg-white/20 flex items-center justify-center">
-                  <Scale className="w-6 h-6 text-white" />
-                </div>
-                <div className="flex items-center gap-0.5 text-white/70 text-xs">
-                  {net >= 0 ? <><ArrowUpRight className="w-3 h-3" /><span>↑ صافي</span></> : <><ArrowDownRight className="w-3 h-3" /><span>↓ صافي</span></>}
-                </div>
-              </div>
-              <p className="text-3xl font-bold">{net.toLocaleString()} ر.س</p>
-              <p className="text-sm text-white/80 mt-1">صافي اليوم</p>
+              <p className="text-3xl font-bold">{(financeStats?.summary.totalExpenses || 0).toLocaleString()} ر.س</p>
+              <p className="text-sm text-white/80 mt-1">المصروفات</p>
             </div>
           </CardContent>
         </Card>
       </div>
 
-      {/* Revenue vs Expenses Chart */}
+      {/* Charts Section */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {/* Monthly Revenue BarChart */}
+        <Card className="lg:col-span-2 shadow-sm">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <BarChart3 className="w-5 h-5 text-emerald-600" />
+              الإيرادات الشهرية
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {financeStats?.monthlyRevenue && financeStats.monthlyRevenue.length > 0 ? (
+              <ResponsiveContainer width="100%" height={280}>
+                <BarChart data={financeStats.monthlyRevenue}>
+                  <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
+                  <XAxis dataKey="month" tick={{ fontSize: 12 }} />
+                  <YAxis tick={{ fontSize: 12 }} />
+                  <Tooltip
+                    contentStyle={{
+                      borderRadius: '8px',
+                      border: '1px solid #e5e7eb',
+                      boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
+                      direction: 'rtl',
+                    }}
+                    formatter={(value: number, name: string) => {
+                      if (name === 'revenue') return [`${value.toLocaleString()} ر.س`, 'الإيرادات']
+                      return [`${value.toLocaleString()} ر.س`, 'المصروفات']
+                    }}
+                  />
+                  <Bar dataKey="revenue" fill="#10b981" radius={[4, 4, 0, 0]} name="revenue" />
+                  <Bar dataKey="expenses" fill="#f87171" radius={[4, 4, 0, 0]} name="expenses" />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-[280px] flex items-center justify-center text-muted-foreground">
+                <div className="text-center">
+                  <BarChart3 className="w-10 h-10 mx-auto mb-2 opacity-30" />
+                  <p className="text-sm">لا توجد بيانات كافية</p>
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Payment Method Distribution */}
+        <Card className="shadow-sm">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <CreditCard className="w-5 h-5 text-emerald-600" />
+              طرق الدفع
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {financeStats?.methodDistribution ? (
+              <div className="space-y-5">
+                {(() => {
+                  const dist = financeStats.methodDistribution
+                  const total = dist.cash.count + dist.card.count + dist.transfer.count || 1
+                  const methods = [
+                    { key: 'cash', label: 'نقدي', icon: Banknote, total: dist.cash.total, count: dist.cash.count, color: 'emerald', bgClass: 'bg-emerald-500', barBg: 'bg-emerald-100 dark:bg-emerald-900/30', barFill: 'bg-emerald-500' },
+                    { key: 'card', label: 'بطاقة', icon: CardIcon, total: dist.card.total, count: dist.card.count, color: 'blue', bgClass: 'bg-blue-500', barBg: 'bg-blue-100 dark:bg-blue-900/30', barFill: 'bg-blue-500' },
+                    { key: 'transfer', label: 'تحويل', icon: ArrowRightLeft, total: dist.transfer.total, count: dist.transfer.count, color: 'amber', bgClass: 'bg-amber-500', barBg: 'bg-amber-100 dark:bg-amber-900/30', barFill: 'bg-amber-500' },
+                  ]
+                  return methods.map((m) => {
+                    const pct = Math.round((m.count / total) * 100)
+                    return (
+                      <div key={m.key} className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <div className={`w-8 h-8 rounded-lg ${m.bgClass} text-white flex items-center justify-center`}>
+                              <m.icon className="w-4 h-4" />
+                            </div>
+                            <div>
+                              <p className="text-sm font-medium">{m.label}</p>
+                              <p className="text-xs text-muted-foreground">{m.count} عملية</p>
+                            </div>
+                          </div>
+                          <div className="text-left">
+                            <p className="text-sm font-bold">{m.total.toLocaleString()} ر.س</p>
+                            <p className="text-xs text-muted-foreground">{pct}%</p>
+                          </div>
+                        </div>
+                        <div className={`w-full h-2 rounded-full ${m.barBg}`}>
+                          <div
+                            className={`h-full rounded-full ${m.barFill} transition-all duration-500`}
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+                    )
+                  })
+                })()}
+              </div>
+            ) : (
+              <div className="h-[200px] flex items-center justify-center text-muted-foreground">
+                <div className="text-center">
+                  <CreditCard className="w-10 h-10 mx-auto mb-2 opacity-30" />
+                  <p className="text-sm">لا توجد بيانات</p>
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Revenue vs Expenses Chart (existing) */}
       {revenueData && revenueData.length > 0 && (
         <Card className="shadow-sm">
           <CardHeader className="pb-2">
             <CardTitle className="text-lg flex items-center gap-2">
-              <BarChart3 className="w-5 h-5 text-emerald-600" />
-              الإيرادات مقابل المصروفات
+              <TrendingUp className="w-5 h-5 text-emerald-600" />
+              الإيرادات مقابل المصروفات (آخر 7 أيام)
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -222,10 +389,15 @@ export function FinancePage() {
   )
 }
 
+// ==========================================
+// Payments Tab with Receipt Button
+// ==========================================
+
 function PaymentsTab() {
   const { token, currentClinicId } = useAuthStore()
   const queryClient = useQueryClient()
   const [showForm, setShowForm] = useState(false)
+  const [receiptPayment, setReceiptPayment] = useState<any>(null)
 
   const { data: payments, isLoading } = useQuery({
     queryKey: ['payments', currentClinicId],
@@ -252,6 +424,7 @@ function PaymentsTab() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['payments'] })
       queryClient.invalidateQueries({ queryKey: ['finance-summary'] })
+      queryClient.invalidateQueries({ queryKey: ['finance-stats'] })
       setShowForm(false)
       toast({ title: 'تم إضافة الدفعة بنجاح' })
     },
@@ -318,29 +491,55 @@ function PaymentsTab() {
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
-                <TableRow>
+                <TableRow className="bg-gradient-to-l from-emerald-50 via-teal-50 to-emerald-50 dark:from-emerald-950/20 dark:via-teal-950/20 dark:to-emerald-950/20">
                   <TableHead>المريض</TableHead>
                   <TableHead>المبلغ</TableHead>
                   <TableHead>المدفوع</TableHead>
                   <TableHead>المتبقي</TableHead>
                   <TableHead>الطريقة</TableHead>
                   <TableHead>الحالة</TableHead>
+                  <TableHead className="text-center">إيصال</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {(payments || []).map((p: any) => {
+                {(payments || []).map((p: any, idx: number) => {
                   const status = statusLabels[p.status] || statusLabels.PENDING
                   return (
-                    <TableRow key={p.id}>
-                      <TableCell className="font-medium">{p.patient?.name || '-'}</TableCell>
-                      <TableCell>{p.amount?.toLocaleString()} ر.س</TableCell>
-                      <TableCell className="text-green-600 dark:text-green-400">{p.paid?.toLocaleString()} ر.س</TableCell>
-                      <TableCell className="text-red-600 dark:text-red-400">{p.remaining?.toLocaleString()} ر.س</TableCell>
-                      <TableCell>{p.method === 'cash' ? 'نقدي' : p.method === 'card' ? 'بطاقة' : 'تحويل'}</TableCell>
+                    <TableRow key={p.id} className={idx % 2 === 1 ? 'bg-muted/30' : ''}>
+                      <TableCell className="font-medium">
+                        <div className="flex items-center gap-2">
+                          <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 flex items-center justify-center text-xs font-bold">
+                            {(p.patient?.name || '-').charAt(0)}
+                          </div>
+                          {p.patient?.name || '-'}
+                        </div>
+                      </TableCell>
+                      <TableCell className="font-semibold">{p.amount?.toLocaleString()} ر.س</TableCell>
+                      <TableCell className="text-green-600 dark:text-green-400 font-medium">{p.paid?.toLocaleString()} ر.س</TableCell>
+                      <TableCell className="text-red-600 dark:text-red-400 font-medium">{p.remaining?.toLocaleString()} ر.س</TableCell>
                       <TableCell>
-                        <span className={`inline-block text-xs px-2 py-0.5 rounded-full ${status.className}`}>
+                        <div className="flex items-center gap-1.5">
+                          {p.method === 'cash' ? <Banknote className="w-3.5 h-3.5 text-emerald-500" /> :
+                           p.method === 'card' ? <CardIcon className="w-3.5 h-3.5 text-blue-500" /> :
+                           <ArrowRightLeft className="w-3.5 h-3.5 text-amber-500" />}
+                          {p.method === 'cash' ? 'نقدي' : p.method === 'card' ? 'بطاقة' : 'تحويل'}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <span className={`inline-block text-xs px-2.5 py-1 rounded-full font-medium ${status.className}`}>
                           {status.label}
                         </span>
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="gap-1 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-900/20"
+                          onClick={() => setReceiptPayment(p)}
+                        >
+                          <FileText className="w-4 h-4" />
+                          <span className="text-xs">إيصال</span>
+                        </Button>
                       </TableCell>
                     </TableRow>
                   )
@@ -357,9 +556,174 @@ function PaymentsTab() {
         onSubmit={(data) => createMutation.mutate(data)}
         isPending={createMutation.isPending}
       />
+
+      {/* Receipt Dialog */}
+      <ReceiptDialog
+        payment={receiptPayment}
+        open={!!receiptPayment}
+        onOpenChange={(open) => { if (!open) setReceiptPayment(null) }}
+      />
     </>
   )
 }
+
+// ==========================================
+// Receipt Dialog (Quick Invoice/Receipt)
+// ==========================================
+
+function ReceiptDialog({ payment, open, onOpenChange }: {
+  payment: any
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  if (!payment) return null
+
+  const receiptNumber = `REC-${payment.id?.slice(-6).toUpperCase() || '000000'}`
+  const methodLabels: Record<string, string> = { cash: 'نقدي', card: 'بطاقة', transfer: 'تحويل' }
+  const statusLabels: Record<string, { label: string; className: string }> = {
+    PENDING: { label: 'معلق', className: 'bg-yellow-100 text-yellow-700 border-yellow-300' },
+    PARTIAL: { label: 'جزئي', className: 'bg-blue-100 text-blue-700 border-blue-300' },
+    PAID: { label: 'مدفوع', className: 'bg-green-100 text-green-700 border-green-300' },
+    REFUNDED: { label: 'مسترد', className: 'bg-red-100 text-red-700 border-red-300' },
+  }
+  const status = statusLabels[payment.status] || statusLabels.PENDING
+  const dateStr = payment.paidAt
+    ? new Date(payment.paidAt).toLocaleDateString('ar-SA', { year: 'numeric', month: 'long', day: 'numeric' })
+    : new Date(payment.createdAt).toLocaleDateString('ar-SA', { year: 'numeric', month: 'long', day: 'numeric' })
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md no-print-dialog" dir="rtl">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <FileText className="w-5 h-5 text-emerald-600" />
+            إيصال دفع
+          </DialogTitle>
+          <DialogDescription className="sr-only">إيصال دفع للمعاينة والطباعة</DialogDescription>
+        </DialogHeader>
+
+        {/* Receipt Content - this is what gets printed */}
+        <div id="receipt-content" className="receipt-print-area">
+          <div className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg overflow-hidden">
+            {/* Header with gradient */}
+            <div className="bg-gradient-to-l from-emerald-500 to-teal-600 p-4 text-white text-center">
+              <div className="flex items-center justify-center gap-2 mb-1">
+                <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
+                  <Sparkles className="w-5 h-5 text-white" />
+                </div>
+                <h3 className="text-lg font-bold">عيادة الأسنان</h3>
+              </div>
+              <p className="text-sm text-white/80">Dental Clinic</p>
+            </div>
+
+            {/* Receipt Title */}
+            <div className="bg-emerald-50 dark:bg-emerald-950/30 py-2 text-center border-b border-dashed border-gray-200 dark:border-gray-700">
+              <p className="text-sm font-bold text-emerald-700 dark:text-emerald-400">إيصال دفع</p>
+              <p className="text-xs text-muted-foreground">{receiptNumber}</p>
+            </div>
+
+            {/* Receipt Body */}
+            <div className="p-4 space-y-3">
+              {/* Patient Name */}
+              <div className="flex items-center justify-between py-1">
+                <span className="text-sm text-muted-foreground">المريض</span>
+                <span className="text-sm font-semibold">{payment.patient?.name || '-'}</span>
+              </div>
+
+              {/* Date */}
+              <div className="flex items-center justify-between py-1">
+                <span className="text-sm text-muted-foreground">التاريخ</span>
+                <span className="text-sm font-medium">{dateStr}</span>
+              </div>
+
+              <Separator />
+
+              {/* Payment Details */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between py-1">
+                  <span className="text-sm text-muted-foreground">المبلغ الإجمالي</span>
+                  <span className="text-sm font-bold">{payment.amount?.toLocaleString()} ر.س</span>
+                </div>
+                <div className="flex items-center justify-between py-1">
+                  <span className="text-sm text-muted-foreground">المدفوع</span>
+                  <span className="text-sm font-bold text-green-600 dark:text-green-400">{payment.paid?.toLocaleString()} ر.س</span>
+                </div>
+                <div className="flex items-center justify-between py-1">
+                  <span className="text-sm text-muted-foreground">المتبقي</span>
+                  <span className="text-sm font-bold text-red-600 dark:text-red-400">{payment.remaining?.toLocaleString()} ر.س</span>
+                </div>
+              </div>
+
+              <Separator />
+
+              {/* Payment Method */}
+              <div className="flex items-center justify-between py-1">
+                <span className="text-sm text-muted-foreground">طريقة الدفع</span>
+                <span className="text-sm font-semibold">{methodLabels[payment.method] || '-'}</span>
+              </div>
+
+              {/* Status */}
+              <div className="flex items-center justify-between py-1">
+                <span className="text-sm text-muted-foreground">الحالة</span>
+                <span className={`inline-block text-xs px-2.5 py-1 rounded-full font-medium border ${status.className}`}>
+                  {status.label}
+                </span>
+              </div>
+
+              {/* Notes */}
+              {payment.notes && (
+                <>
+                  <Separator />
+                  <div className="py-1">
+                    <span className="text-sm text-muted-foreground">ملاحظات</span>
+                    <p className="text-sm mt-1">{payment.notes}</p>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* QR Code Placeholder & Footer */}
+            <div className="border-t border-dashed border-gray-200 dark:border-gray-700 p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-bold text-emerald-700 dark:text-emerald-400">شكراً لزيارتكم</p>
+                  <div className="flex items-center gap-1 mt-1 text-xs text-muted-foreground">
+                    <Phone className="w-3 h-3" />
+                    <span>+966 50 000 0000</span>
+                  </div>
+                </div>
+                {/* QR Code Placeholder */}
+                <div className="w-14 h-14 border-2 border-gray-300 dark:border-gray-600 rounded flex items-center justify-center">
+                  <div className="text-center">
+                    <QrCode className="w-6 h-6 text-gray-400 mx-auto" />
+                    <span className="text-[8px] text-gray-400">QR</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <DialogFooter className="gap-2 no-print">
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            إغلاق
+          </Button>
+          <Button
+            className="bg-emerald-600 hover:bg-emerald-700 gap-1.5"
+            onClick={() => window.print()}
+          >
+            <Printer className="w-4 h-4" />
+            طباعة
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ==========================================
+// Payment Form Dialog
+// ==========================================
 
 function PaymentFormDialog({ open, onOpenChange, onSubmit, isPending }: {
   open: boolean; onOpenChange: (o: boolean) => void; onSubmit: (d: any) => void; isPending: boolean
@@ -441,6 +805,10 @@ function PaymentFormDialog({ open, onOpenChange, onSubmit, isPending }: {
   )
 }
 
+// ==========================================
+// Expenses Tab
+// ==========================================
+
 function ExpensesTab() {
   const { token, currentClinicId } = useAuthStore()
   const queryClient = useQueryClient()
@@ -471,6 +839,7 @@ function ExpensesTab() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['expenses'] })
       queryClient.invalidateQueries({ queryKey: ['finance-summary'] })
+      queryClient.invalidateQueries({ queryKey: ['finance-stats'] })
       setShowForm(false)
       toast({ title: 'تم إضافة المصروف بنجاح' })
     },
@@ -509,7 +878,7 @@ function ExpensesTab() {
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
-                <TableRow>
+                <TableRow className="bg-gradient-to-l from-emerald-50 via-teal-50 to-emerald-50 dark:from-emerald-950/20 dark:via-teal-950/20 dark:to-emerald-950/20">
                   <TableHead>المبلغ</TableHead>
                   <TableHead>الفئة</TableHead>
                   <TableHead>الوصف</TableHead>
@@ -517,8 +886,8 @@ function ExpensesTab() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {(expenses || []).map((e: any) => (
-                  <TableRow key={e.id}>
+                {(expenses || []).map((e: any, idx: number) => (
+                  <TableRow key={e.id} className={idx % 2 === 1 ? 'bg-muted/30' : ''}>
                     <TableCell className="font-medium text-red-600 dark:text-red-400">{e.amount?.toLocaleString()} ر.س</TableCell>
                     <TableCell>
                       <Badge variant="secondary">{categoryLabels[e.category] || e.category}</Badge>
@@ -542,6 +911,10 @@ function ExpensesTab() {
     </>
   )
 }
+
+// ==========================================
+// Expense Form Dialog
+// ==========================================
 
 function ExpenseFormDialog({ open, onOpenChange, onSubmit, isPending }: {
   open: boolean; onOpenChange: (o: boolean) => void; onSubmit: (d: any) => void; isPending: boolean
@@ -599,6 +972,10 @@ function ExpenseFormDialog({ open, onOpenChange, onSubmit, isPending }: {
     </Dialog>
   )
 }
+
+// ==========================================
+// Cashbox Tab
+// ==========================================
 
 function CashboxTab() {
   const { token, currentClinicId } = useAuthStore()
@@ -731,7 +1108,7 @@ function CashboxTab() {
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
-                <TableRow>
+                <TableRow className="bg-gradient-to-l from-emerald-50 via-teal-50 to-emerald-50 dark:from-emerald-950/20 dark:via-teal-950/20 dark:to-emerald-950/20">
                   <TableHead>التاريخ</TableHead>
                   <TableHead>رصيد الافتتاح</TableHead>
                   <TableHead>الإيرادات</TableHead>
@@ -741,8 +1118,8 @@ function CashboxTab() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {(cashboxes || []).map((c: any) => (
-                  <TableRow key={c.id}>
+                {(cashboxes || []).map((c: any, idx: number) => (
+                  <TableRow key={c.id} className={idx % 2 === 1 ? 'bg-muted/30' : ''}>
                     <TableCell>{c.date ? new Date(c.date).toLocaleDateString('ar') : '-'}</TableCell>
                     <TableCell>{c.openingBalance?.toLocaleString()} ر.س</TableCell>
                     <TableCell className="text-green-600 dark:text-green-400">{c.totalIncome?.toLocaleString()} ر.س</TableCell>

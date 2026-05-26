@@ -29,9 +29,28 @@ import {
   Zap,
   BarChart3,
   UserCheck,
+  XCircle,
 } from 'lucide-react'
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts'
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell } from 'recharts'
 import { ScrollText } from 'lucide-react'
+
+const APPOINTMENT_COLORS: Record<string, string> = {
+  COMPLETED: '#10b981',
+  PENDING: '#f59e0b',
+  CONFIRMED: '#3b82f6',
+  IN_TREATMENT: '#8b5cf6',
+  CANCELLED: '#ef4444',
+  NO_SHOW: '#6b7280',
+}
+
+const APPOINTMENT_LABELS: Record<string, string> = {
+  COMPLETED: 'مكتمل',
+  PENDING: 'بانتظار التأكيد',
+  CONFIRMED: 'مؤكد',
+  IN_TREATMENT: 'تحت العلاج',
+  CANCELLED: 'ملغي',
+  NO_SHOW: 'لم يحضر',
+}
 
 export function DashboardPage() {
   const { user, currentClinicId, token } = useAuthStore()
@@ -75,6 +94,30 @@ export function DashboardPage() {
       })
       if (!res.ok) return []
       return res.json() as Promise<Array<{ day: string; revenue: number; expenses: number }>>
+    },
+  })
+
+  const { data: appointmentStatusData } = useQuery({
+    queryKey: ['dashboard-appointment-status', currentClinicId],
+    queryFn: async () => {
+      const params = currentClinicId ? `?clinicId=${currentClinicId}` : ''
+      const res = await fetch(`/api/dashboard/appointment-status${params}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) return []
+      return res.json() as Promise<Array<{ status: string; count: number }>>
+    },
+  })
+
+  const { data: patientGrowthData } = useQuery({
+    queryKey: ['dashboard-patient-growth', currentClinicId],
+    queryFn: async () => {
+      const params = currentClinicId ? `?clinicId=${currentClinicId}` : ''
+      const res = await fetch(`/api/dashboard/patient-growth${params}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) return []
+      return res.json() as Promise<Array<{ day: string; patients: number }>>
     },
   })
 
@@ -130,6 +173,31 @@ export function DashboardPage() {
     return actionMap[action] || { icon: Activity, color: 'text-gray-600 dark:text-gray-400', bg: 'bg-gray-100 dark:bg-gray-900/30' }
   }
 
+  // Prepare donut chart data
+  const donutData = (appointmentStatusData || []).map((item) => ({
+    name: APPOINTMENT_LABELS[item.status] || item.status,
+    value: item.count,
+    color: APPOINTMENT_COLORS[item.status] || '#6b7280',
+    status: item.status,
+  }))
+
+  const totalAppointments = donutData.reduce((sum, item) => sum + item.value, 0)
+
+  // Computed stats for Doctor/Employee view
+  const completedCount = donutData.find(d => d.status === 'COMPLETED')?.value ?? 0
+  const cancelledCount = donutData.find(d => d.status === 'CANCELLED')?.value ?? 0
+  const noShowCount = donutData.find(d => d.status === 'NO_SHOW')?.value ?? 0
+  const cancellationRate = totalAppointments > 0 ? Math.round(((cancelledCount + noShowCount) / totalAppointments) * 100) : 0
+  const averageTreatmentValue = completedCount > 0 ? Math.round((revenueData?.reduce((sum, d) => sum + d.revenue, 0) ?? 0) / completedCount) : 0
+
+  // Revenue trend (comparing last 3 days vs first 4 days)
+  const revenueTrendIsUp = (() => {
+    if (!revenueData || revenueData.length < 4) return true
+    const recentHalf = revenueData.slice(-3).reduce((sum, d) => sum + d.revenue, 0)
+    const earlierHalf = revenueData.slice(0, 4).reduce((sum, d) => sum + d.revenue, 0)
+    return recentHalf >= earlierHalf
+  })()
+
   if (isLoading) {
     return (
       <div className="space-y-6">
@@ -159,7 +227,7 @@ export function DashboardPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard
             title="إجمالي الأطباء"
             value={stats?.totalDoctors ?? 0}
@@ -181,6 +249,16 @@ export function DashboardPage() {
             onClick={() => navigate('clinics')}
           />
           <StatCard
+            title="مواعيد اليوم"
+            value={stats?.todayAppointments ?? 0}
+            icon={CalendarDays}
+            gradient="from-teal-500 to-teal-600"
+            iconBg="bg-white/20"
+            iconColor="text-white"
+            trend={{ value: 5, isUp: true }}
+            onClick={() => navigate('appointments')}
+          />
+          <StatCard
             title="إجمالي المرضى"
             value={stats?.totalPatients ?? 0}
             icon={Users}
@@ -192,32 +270,154 @@ export function DashboardPage() {
           />
         </div>
 
-        {/* Revenue chart */}
+        {/* Revenue chart and Appointment Status Donut side by side */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          {/* Revenue chart - takes 2 columns */}
+          <Card className="shadow-sm lg:col-span-2">
+            <CardHeader className="flex flex-row items-center justify-between">
+              <CardTitle>نظرة عامة على الإيرادات</CardTitle>
+              <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-full">آخر 7 أيام</span>
+            </CardHeader>
+            <CardContent>
+              {revenueData && revenueData.length > 0 ? (
+                <ResponsiveContainer width="100%" height={320}>
+                  <LineChart data={revenueData}>
+                    <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
+                    <XAxis dataKey="day" />
+                    <YAxis />
+                    <Tooltip
+                      contentStyle={{
+                        borderRadius: '8px',
+                        border: '1px solid #e5e7eb',
+                        boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
+                      }}
+                    />
+                    <Line type="monotone" dataKey="revenue" stroke="#10b981" strokeWidth={2} name="الإيرادات" dot={false} />
+                    <Line type="monotone" dataKey="expenses" stroke="#ef4444" strokeWidth={2} name="المصروفات" dot={false} />
+                  </LineChart>
+                </ResponsiveContainer>
+              ) : (
+                <EmptyState icon={DollarSign} message="لا توجد بيانات حتى الآن" />
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Appointment Status Donut Chart */}
+          <Card className="shadow-sm">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base">توزيع حالات المواعيد</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {donutData.length > 0 && totalAppointments > 0 ? (
+                <div className="flex flex-col items-center">
+                  <div className="relative">
+                    <ResponsiveContainer width="100%" height={200}>
+                      <PieChart>
+                        <Pie
+                          data={donutData}
+                          cx="50%"
+                          cy="50%"
+                          innerRadius={55}
+                          outerRadius={85}
+                          paddingAngle={3}
+                          dataKey="value"
+                          strokeWidth={0}
+                        >
+                          {donutData.map((entry, index) => (
+                            <Cell key={`cell-${index}`} fill={entry.color} />
+                          ))}
+                        </Pie>
+                        <Tooltip
+                          contentStyle={{
+                            borderRadius: '8px',
+                            border: '1px solid #e5e7eb',
+                            boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
+                            fontSize: '12px',
+                          }}
+                          formatter={(value: number, name: string) => [value, name]}
+                        />
+                      </PieChart>
+                    </ResponsiveContainer>
+                    {/* Center text */}
+                    <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                      <p className="text-2xl font-bold text-foreground">{totalAppointments}</p>
+                      <p className="text-[10px] text-muted-foreground">إجمالي المواعيد</p>
+                    </div>
+                  </div>
+                  {/* Legend */}
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 mt-3 w-full">
+                    {donutData.map((item) => (
+                      <div key={item.status} className="flex items-center gap-1.5">
+                        <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
+                        <span className="text-[11px] text-muted-foreground truncate">{item.name}</span>
+                        <span className="text-[11px] font-semibold mr-auto">{item.value}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <EmptyState icon={CalendarDays} message="لا توجد بيانات" />
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Patient Growth mini chart */}
         <Card className="shadow-sm">
-          <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle>نظرة عامة على الإيرادات</CardTitle>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-base flex items-center gap-2">
+              <Users className="w-4 h-4 text-emerald-600" />
+              نمو المرضى
+            </CardTitle>
             <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-full">آخر 7 أيام</span>
           </CardHeader>
           <CardContent>
-            {revenueData && revenueData.length > 0 ? (
-              <ResponsiveContainer width="100%" height={380}>
-                <LineChart data={revenueData}>
-                  <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
-                  <XAxis dataKey="day" />
-                  <YAxis />
-                  <Tooltip
-                    contentStyle={{
-                      borderRadius: '8px',
-                      border: '1px solid #e5e7eb',
-                      boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
-                    }}
-                  />
-                  <Line type="monotone" dataKey="revenue" stroke="#10b981" strokeWidth={2} name="الإيرادات" dot={false} />
-                  <Line type="monotone" dataKey="expenses" stroke="#ef4444" strokeWidth={2} name="المصروفات" dot={false} />
-                </LineChart>
-              </ResponsiveContainer>
+            {patientGrowthData && patientGrowthData.length > 0 ? (
+              <div className="flex items-end gap-6">
+                <div className="flex-1">
+                  <ResponsiveContainer width="100%" height={120}>
+                    <LineChart data={patientGrowthData}>
+                      <XAxis dataKey="day" tick={{ fontSize: 10 }} axisLine={false} tickLine={false} />
+                      <Tooltip
+                        contentStyle={{
+                          borderRadius: '8px',
+                          border: '1px solid #e5e7eb',
+                          boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
+                          fontSize: '12px',
+                        }}
+                        formatter={(value: number) => [value, 'المرضى الجدد']}
+                      />
+                      <Line
+                        type="monotone"
+                        dataKey="patients"
+                        stroke="#10b981"
+                        strokeWidth={2}
+                        dot={{ fill: '#10b981', r: 3, strokeWidth: 0 }}
+                        activeDot={{ r: 5, fill: '#10b981' }}
+                        name="المرضى"
+                      />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+                <div className="text-center shrink-0">
+                  <p className="text-3xl font-bold text-emerald-600 dark:text-emerald-400">
+                    {patientGrowthData.reduce((sum, d) => sum + d.patients, 0)}
+                  </p>
+                  <p className="text-xs text-muted-foreground">مريض جديد</p>
+                  <p className="text-[10px] text-muted-foreground">هذا الأسبوع</p>
+                </div>
+              </div>
             ) : (
-              <EmptyState icon={DollarSign} message="لا توجد بيانات حتى الآن" />
+              <div className="flex items-center gap-6">
+                <div className="flex-1 h-[120px] flex items-center justify-center">
+                  <EmptyState icon={Users} message="لا توجد بيانات" />
+                </div>
+                <div className="text-center shrink-0">
+                  <p className="text-3xl font-bold text-emerald-600 dark:text-emerald-400">0</p>
+                  <p className="text-xs text-muted-foreground">مريض جديد</p>
+                  <p className="text-[10px] text-muted-foreground">هذا الأسبوع</p>
+                </div>
+              </div>
             )}
           </CardContent>
         </Card>
@@ -330,31 +530,31 @@ export function DashboardPage() {
         />
       </div>
 
-      {/* Quick Stats Row - Mini Icon Stats */}
+      {/* Patient Quick Stats - 3 Mini Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <MiniStatCard
-          icon={Users}
+          icon={UserPlus}
           iconBg="bg-emerald-50 dark:bg-emerald-900/30"
           iconColor="text-emerald-600 dark:text-emerald-400"
-          title="مرضى هذا الأسبوع"
-          value={stats?.totalPatients ?? 0}
-          subtitle="إجمالي المرضى المسجلين"
+          title="مرضى جدد هذا الأسبوع"
+          value={patientGrowthData ? patientGrowthData.reduce((sum, d) => sum + d.patients, 0) : 0}
+          subtitle="خلال آخر 7 أيام"
         />
         <MiniStatCard
-          icon={BarChart3}
+          icon={DollarSign}
           iconBg="bg-teal-50 dark:bg-teal-900/30"
           iconColor="text-teal-600 dark:text-teal-400"
-          title="اتجاه الإيرادات"
-          value={(stats?.revenueToday ?? 0) > 0 ? 'متصاعد' : 'ثابت'}
-          subtitle={`إيرادات اليوم: ${(stats?.revenueToday ?? 0).toLocaleString()} ر.س`}
+          title="متوسط قيمة العلاج"
+          value={`${averageTreatmentValue.toLocaleString()} ر.س`}
+          subtitle="بناءً على الإيرادات والمواعيد"
         />
         <MiniStatCard
-          icon={CheckCircle2}
-          iconBg="bg-green-50 dark:bg-green-900/30"
-          iconColor="text-green-600 dark:text-green-400"
-          title="نسبة إتمام المواعيد"
-          value={`${(stats?.todayAppointments ?? 0) > 0 ? Math.round(((stats?.recentAppointments?.filter((a: any) => a.status === 'COMPLETED').length ?? 0) / Math.max(stats?.todayAppointments ?? 1, 1)) * 100) : 0}%`}
-          subtitle={`${stats?.todayAppointments ?? 0} موعد اليوم`}
+          icon={XCircle}
+          iconBg="bg-red-50 dark:bg-red-900/30"
+          iconColor="text-red-600 dark:text-red-400"
+          title="معدل الإلغاء"
+          value={`${cancellationRate}%`}
+          subtitle="ملغي + لم يحضر من إجمالي المواعيد"
         />
       </div>
 
@@ -391,106 +591,252 @@ export function DashboardPage() {
         )}
       </div>
 
-      {/* Today's Schedule - Timeline */}
-      <Card className="shadow-sm">
-        <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle className="flex items-center gap-2">
-            <Clock className="w-5 h-5 text-emerald-600" />
-            مواعيد اليوم
-          </CardTitle>
-          <Button variant="ghost" size="sm" onClick={() => navigate('appointments')} className="text-emerald-600">
-            عرض الكل
-          </Button>
-        </CardHeader>
-        <CardContent>
-          {todayAppointments && todayAppointments.length > 0 ? (
-            <div className="relative">
-              {/* Timeline line */}
-              <div className="absolute right-[19px] top-2 bottom-2 w-0.5 bg-emerald-200 dark:bg-emerald-800" />
-              <div className="space-y-4">
-                {todayAppointments.map((apt: any, index: number) => {
-                  const isCompleted = apt.status === 'COMPLETED'
-                  const isCancelled = apt.status === 'CANCELLED'
-                  const isCurrent = apt.status === 'IN_TREATMENT' || apt.status === 'ARRIVED'
-                  const dotColor = isCompleted
-                    ? 'bg-emerald-500'
-                    : isCancelled
-                      ? 'bg-red-400'
-                      : isCurrent
-                        ? 'bg-teal-500 ring-4 ring-teal-100 dark:ring-teal-900/30'
-                        : 'bg-amber-400'
-                  return (
-                    <div key={apt.id} className="relative flex items-start gap-4 pr-2">
-                      {/* Timeline dot */}
-                      <div className={`relative z-10 w-4 h-4 rounded-full ${dotColor} mt-1 shrink-0 transition-all`} />
-                      {/* Content */}
-                      <div className={`flex-1 p-3 rounded-lg border transition-colors ${
-                        isCurrent
-                          ? 'bg-teal-50 dark:bg-teal-900/10 border-teal-200 dark:border-teal-800 shadow-sm'
-                          : isCompleted
-                            ? 'bg-emerald-50/50 dark:bg-emerald-900/5 border-emerald-100 dark:border-emerald-900/20'
-                            : isCancelled
-                              ? 'bg-red-50/50 dark:bg-red-900/5 border-red-100 dark:border-red-900/20 opacity-60'
-                              : 'bg-gray-50 dark:bg-gray-800/50 border-gray-100 dark:border-gray-700'
-                      }`}>
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2">
-                            <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center text-emerald-700 dark:text-emerald-400 text-xs font-bold">
-                              {apt.patient?.name?.charAt(0) || '؟'}
+      {/* Today's Schedule + Appointment Status Donut - Side by side */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* Today's Schedule - Timeline */}
+        <Card className="shadow-sm">
+          <CardHeader className="flex flex-row items-center justify-between">
+            <CardTitle className="flex items-center gap-2">
+              <Clock className="w-5 h-5 text-emerald-600" />
+              مواعيد اليوم
+            </CardTitle>
+            <Button variant="ghost" size="sm" onClick={() => navigate('appointments')} className="text-emerald-600">
+              عرض الكل
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {todayAppointments && todayAppointments.length > 0 ? (
+              <div className="relative max-h-96 overflow-y-auto custom-scrollbar">
+                {/* Timeline line */}
+                <div className="absolute right-[19px] top-2 bottom-2 w-0.5 bg-emerald-200 dark:bg-emerald-800" />
+                <div className="space-y-4">
+                  {todayAppointments.map((apt: any, index: number) => {
+                    const isCompleted = apt.status === 'COMPLETED'
+                    const isCancelled = apt.status === 'CANCELLED'
+                    const isCurrent = apt.status === 'IN_TREATMENT' || apt.status === 'ARRIVED'
+                    const dotColor = isCompleted
+                      ? 'bg-emerald-500'
+                      : isCancelled
+                        ? 'bg-red-400'
+                        : isCurrent
+                          ? 'bg-teal-500 ring-4 ring-teal-100 dark:ring-teal-900/30'
+                          : 'bg-amber-400'
+                    return (
+                      <div key={apt.id} className="relative flex items-start gap-4 pr-2">
+                        {/* Timeline dot */}
+                        <div className={`relative z-10 w-4 h-4 rounded-full ${dotColor} mt-1 shrink-0 transition-all`} />
+                        {/* Content */}
+                        <div className={`flex-1 p-3 rounded-lg border transition-colors ${
+                          isCurrent
+                            ? 'bg-teal-50 dark:bg-teal-900/10 border-teal-200 dark:border-teal-800 shadow-sm'
+                            : isCompleted
+                              ? 'bg-emerald-50/50 dark:bg-emerald-900/5 border-emerald-100 dark:border-emerald-900/20'
+                              : isCancelled
+                                ? 'bg-red-50/50 dark:bg-red-900/5 border-red-100 dark:border-red-900/20 opacity-60'
+                                : 'bg-gray-50 dark:bg-gray-800/50 border-gray-100 dark:border-gray-700'
+                        }`}>
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center text-emerald-700 dark:text-emerald-400 text-xs font-bold">
+                                {apt.patient?.name?.charAt(0) || '؟'}
+                              </div>
+                              <div>
+                                <p className="font-medium text-sm">{apt.patient?.name || apt.patientName || '-'}</p>
+                                <p className="text-xs text-muted-foreground">{apt.service?.name || apt.serviceName || '-'}</p>
+                              </div>
                             </div>
-                            <div>
-                              <p className="font-medium text-sm">{apt.patient?.name || apt.patientName || '-'}</p>
-                              <p className="text-xs text-muted-foreground">{apt.service?.name || apt.serviceName || '-'}</p>
-                            </div>
-                          </div>
-                          <div className="text-left flex items-center gap-2">
-                            <div className="text-left">
-                              <p className="text-sm font-mono tabular-nums" dir="ltr">{apt.startTime}</p>
-                              <StatusBadge status={apt.status} />
+                            <div className="text-left flex items-center gap-2">
+                              <div className="text-left">
+                                <p className="text-sm font-mono tabular-nums" dir="ltr">{apt.startTime}</p>
+                                <StatusBadge status={apt.status} />
+                              </div>
                             </div>
                           </div>
                         </div>
                       </div>
-                    </div>
-                  )
-                })}
+                    )
+                  })}
+                </div>
               </div>
-            </div>
-          ) : (
-            <EmptyState icon={CalendarDays} message="لا توجد مواعيد لهذا اليوم" />
-          )}
-        </CardContent>
-      </Card>
+            ) : (
+              <EmptyState icon={CalendarDays} message="لا توجد مواعيد لهذا اليوم" />
+            )}
+          </CardContent>
+        </Card>
 
-      {/* Revenue Chart */}
-      <Card className="shadow-sm">
-        <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle>الإيرادات والمصروفات</CardTitle>
-          <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-full">آخر 7 أيام</span>
-        </CardHeader>
-        <CardContent>
-          {revenueData && revenueData.length > 0 ? (
-            <ResponsiveContainer width="100%" height={380}>
-              <BarChart data={revenueData}>
-                <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
-                <XAxis dataKey="day" />
-                <YAxis />
-                <Tooltip
-                  contentStyle={{
-                    borderRadius: '8px',
-                    border: '1px solid #e5e7eb',
-                    boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
-                  }}
-                />
-                <Bar dataKey="revenue" fill="#10b981" name="الإيرادات" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="expenses" fill="#ef4444" name="المصروفات" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          ) : (
-            <EmptyState icon={DollarSign} message="لا توجد بيانات حتى الآن" />
-          )}
-        </CardContent>
-      </Card>
+        {/* Appointment Status Donut Chart */}
+        <Card className="shadow-sm">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base flex items-center gap-2">
+              <Activity className="w-4 h-4 text-emerald-600" />
+              توزيع حالات المواعيد
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {donutData.length > 0 && totalAppointments > 0 ? (
+              <div className="flex flex-col items-center">
+                <div className="relative">
+                  <ResponsiveContainer width="100%" height={200}>
+                    <PieChart>
+                      <Pie
+                        data={donutData}
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={55}
+                        outerRadius={85}
+                        paddingAngle={3}
+                        dataKey="value"
+                        strokeWidth={0}
+                      >
+                        {donutData.map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={entry.color} />
+                        ))}
+                      </Pie>
+                      <Tooltip
+                        contentStyle={{
+                          borderRadius: '8px',
+                          border: '1px solid #e5e7eb',
+                          boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
+                          fontSize: '12px',
+                        }}
+                        formatter={(value: number, name: string) => [value, name]}
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+                  {/* Center text */}
+                  <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                    <p className="text-2xl font-bold text-foreground">{totalAppointments}</p>
+                    <p className="text-[10px] text-muted-foreground">إجمالي المواعيد</p>
+                  </div>
+                </div>
+                {/* Legend */}
+                <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 mt-3 w-full">
+                  {donutData.map((item) => (
+                    <div key={item.status} className="flex items-center gap-1.5">
+                      <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
+                      <span className="text-[11px] text-muted-foreground truncate">{item.name}</span>
+                      <span className="text-[11px] font-semibold mr-auto">{item.value}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <EmptyState icon={CalendarDays} message="لا توجد بيانات" />
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Revenue Chart + Revenue Trend Sparkline */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {/* Revenue Bar Chart */}
+        <Card className="shadow-sm lg:col-span-2">
+          <CardHeader className="flex flex-row items-center justify-between">
+            <CardTitle>الإيرادات والمصروفات</CardTitle>
+            <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-full">آخر 7 أيام</span>
+          </CardHeader>
+          <CardContent>
+            {revenueData && revenueData.length > 0 ? (
+              <ResponsiveContainer width="100%" height={380}>
+                <BarChart data={revenueData}>
+                  <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
+                  <XAxis dataKey="day" />
+                  <YAxis />
+                  <Tooltip
+                    contentStyle={{
+                      borderRadius: '8px',
+                      border: '1px solid #e5e7eb',
+                      boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
+                    }}
+                  />
+                  <Bar dataKey="revenue" fill="#10b981" name="الإيرادات" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="expenses" fill="#ef4444" name="المصروفات" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <EmptyState icon={DollarSign} message="لا توجد بيانات حتى الآن" />
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Revenue Trend Sparkline */}
+        <Card className="shadow-sm">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base flex items-center gap-2">
+              <TrendingUp className="w-4 h-4 text-emerald-600" />
+              اتجاه الإيرادات
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {revenueData && revenueData.length > 0 ? (
+              <div className="flex flex-col items-center">
+                <div className="w-full">
+                  <ResponsiveContainer width="100%" height={120}>
+                    <LineChart data={revenueData}>
+                      <XAxis dataKey="day" tick={{ fontSize: 9 }} axisLine={false} tickLine={false} />
+                      <Tooltip
+                        contentStyle={{
+                          borderRadius: '8px',
+                          border: '1px solid #e5e7eb',
+                          boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
+                          fontSize: '11px',
+                        }}
+                        formatter={(value: number) => [`${value.toLocaleString()} ر.س`, 'الإيرادات']}
+                      />
+                      <Line
+                        type="monotone"
+                        dataKey="revenue"
+                        stroke="#10b981"
+                        strokeWidth={2}
+                        dot={{ fill: '#10b981', r: 2, strokeWidth: 0 }}
+                        activeDot={{ r: 4, fill: '#10b981' }}
+                        name="الإيرادات"
+                      />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+                {/* Arrow indicator */}
+                <div className="mt-3 flex items-center gap-2">
+                  {revenueTrendIsUp ? (
+                    <div className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+                      <ArrowUpRight className="w-5 h-5" />
+                      <span className="text-sm font-bold">متصاعد</span>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-1 text-red-500 dark:text-red-400">
+                      <ArrowDownRight className="w-5 h-5" />
+                      <span className="text-sm font-bold">تنازلي</span>
+                    </div>
+                  )}
+                </div>
+                <div className="mt-2 text-center">
+                  <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
+                    {revenueData.reduce((sum, d) => sum + d.revenue, 0).toLocaleString()}
+                  </p>
+                  <p className="text-xs text-muted-foreground">إجمالي إيرادات الأسبوع (ر.س)</p>
+                </div>
+                {/* Expenses summary */}
+                <div className="mt-2 w-full px-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-muted-foreground">إجمالي المصروفات</span>
+                    <span className="font-semibold text-red-500">
+                      {revenueData.reduce((sum, d) => sum + d.expenses, 0).toLocaleString()} ر.س
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-xs mt-1">
+                    <span className="text-muted-foreground">صافي الربح</span>
+                    <span className={`font-semibold ${revenueData.reduce((sum, d) => sum + d.revenue - d.expenses, 0) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500'}`}>
+                      {revenueData.reduce((sum, d) => sum + d.revenue - d.expenses, 0).toLocaleString()} ر.س
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <EmptyState icon={TrendingUp} message="لا توجد بيانات" />
+            )}
+          </CardContent>
+        </Card>
+      </div>
 
       {/* Recent Appointments */}
       <Card className="shadow-sm">
