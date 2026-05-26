@@ -3220,3 +3220,27 @@ Stage Summary:
 - Browser navigation (back/forward/refresh) now works via URL hash sync
 - Form dialogs properly reset state on reopen
 - Zero lint errors, no runtime errors
+
+---
+Task ID: 12-a
+Agent: Main Agent
+Task: Fix infinite re-render bug across ALL form dialog components
+
+Work Log:
+- Identified the same `useState(x)[0]` anti-pattern in 7 files
+- Fixed all 7 files:
+  1. employees-page.tsx (prevEmployee)
+  2. inventory-page.tsx (prevItem)
+  3. clinics-page.tsx (prevClinic)
+  4. services-page.tsx (prevService)
+  5. appointments-page.tsx (prevAppointment)
+  6. admin/users-page.tsx (prevUser)
+  7. admin/doctors-page.tsx (prevDoctor)
+- Applied fix: `useState(x)[0]` → `[prevX, setPrevX] = useState(x)` + `setPrevX(x)`
+- Added `prevOpen` tracking to all form dialogs for proper reset on dialog reopen
+- Lint passes with zero errors
+
+Stage Summary:
+- All 7 form dialog infinite re-render bugs fixed
+- No remaining `useState(x)[0]` anti-pattern in the codebase
+- Zero lint errors, no runtime errors

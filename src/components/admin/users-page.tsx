@@ -709,8 +709,11 @@ function EditUserDialog({
   })
 
   // Update form when user changes
-  const prevUser = useState(user)[0]
-  if (user !== prevUser) {
+  const [prevUser, setPrevUser] = useState(user)
+  const [prevOpen, setPrevOpen] = useState(open)
+  if (user !== prevUser || (open && !prevOpen)) {
+    setPrevUser(user)
+    setPrevOpen(open)
     if (user) {
       setForm({
         name: user.name || '',
@@ -719,6 +722,9 @@ function EditUserDialog({
         isActive: user.isActive ?? true,
       })
     }
+  }
+  if (!open && prevOpen) {
+    setPrevOpen(false)
   }
 
   const updateMutation = useMutation({

@@ -567,8 +567,11 @@ function EmployeeFormDialog({
     hireDate: '',
   })
 
-  const prevEmployee = useState(employee)[0]
-  if (employee !== prevEmployee) {
+  const [prevEmployee, setPrevEmployee] = useState(employee)
+  const [prevOpen, setPrevOpen] = useState(open)
+  if (employee !== prevEmployee || (open && !prevOpen)) {
+    setPrevEmployee(employee)
+    setPrevOpen(open)
     if (employee) {
       setForm({
         name: employee.user?.name || employee.name || '',
@@ -583,6 +586,9 @@ function EmployeeFormDialog({
     } else {
       setForm({ name: '', email: '', phone: '', password: '', roleId: '', salary: 0, commission: 0, hireDate: '' })
     }
+  }
+  if (!open && prevOpen) {
+    setPrevOpen(false)
   }
 
   const { data: roles } = useQuery({

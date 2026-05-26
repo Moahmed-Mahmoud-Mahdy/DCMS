@@ -706,8 +706,11 @@ function ServiceFormDialog({
     category: 'general' as string,
   })
 
-  const prevService = useState(service)[0]
-  if (service !== prevService) {
+  const [prevService, setPrevService] = useState(service)
+  const [prevOpen, setPrevOpen] = useState(open)
+  if (service !== prevService || (open && !prevOpen)) {
+    setPrevService(service)
+    setPrevOpen(open)
     if (service) {
       const serviceCategory = service.category || inferCategory(service.name || '')
       setForm({
@@ -721,6 +724,9 @@ function ServiceFormDialog({
     } else {
       setForm({ name: '', nameEn: '', price: 0, duration: 30, description: '', category: 'general' })
     }
+  }
+  if (!open && prevOpen) {
+    setPrevOpen(false)
   }
 
   const handleSubmit = (e: React.FormEvent) => {

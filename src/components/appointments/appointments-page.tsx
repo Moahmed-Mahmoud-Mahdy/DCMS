@@ -1181,8 +1181,11 @@ function AppointmentFormDialog({
     status: 'PENDING',
   })
 
-  const prevAppointment = useState(appointment)[0]
-  if (appointment !== prevAppointment) {
+  const [prevAppointment, setPrevAppointment] = useState(appointment)
+  const [prevOpen, setPrevOpen] = useState(open)
+  if (appointment !== prevAppointment || (open && !prevOpen)) {
+    setPrevAppointment(appointment)
+    setPrevOpen(open)
     if (appointment) {
       setForm({
         patientId: appointment.patientId || '',
@@ -1208,6 +1211,9 @@ function AppointmentFormDialog({
       })
       setStep(1)
     }
+  }
+  if (!open && prevOpen) {
+    setPrevOpen(false)
   }
 
   const { data: patients } = useQuery({

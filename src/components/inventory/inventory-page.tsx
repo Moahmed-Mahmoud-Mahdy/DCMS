@@ -406,8 +406,11 @@ function InventoryFormDialog({ open, onOpenChange, item, onSubmit, isPending }: 
     unit: '', unitPrice: 0, supplier: '', autoDeduct: false,
   })
 
-  const prevItem = useState(item)[0]
-  if (item !== prevItem) {
+  const [prevItem, setPrevItem] = useState(item)
+  const [prevOpen, setPrevOpen] = useState(open)
+  if (item !== prevItem || (open && !prevOpen)) {
+    setPrevItem(item)
+    setPrevOpen(open)
     if (item) {
       setForm({
         name: item.name || '', category: item.category || 'consumable',
@@ -418,6 +421,9 @@ function InventoryFormDialog({ open, onOpenChange, item, onSubmit, isPending }: 
     } else {
       setForm({ name: '', category: 'consumable', quantity: 0, minQuantity: 5, unit: '', unitPrice: 0, supplier: '', autoDeduct: false })
     }
+  }
+  if (!open && prevOpen) {
+    setPrevOpen(false)
   }
 
   const handleSubmit = (e: React.FormEvent) => {

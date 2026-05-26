@@ -513,8 +513,11 @@ function DoctorFormDialog({
     licenseNo: '',
   })
 
-  const prevDoctor = useState(doctor)[0]
-  if (doctor !== prevDoctor) {
+  const [prevDoctor, setPrevDoctor] = useState(doctor)
+  const [prevOpen, setPrevOpen] = useState(open)
+  if (doctor !== prevDoctor || (open && !prevOpen)) {
+    setPrevDoctor(doctor)
+    setPrevOpen(open)
     if (doctor) {
       setForm({
         name: doctor.user?.name || '',
@@ -526,6 +529,9 @@ function DoctorFormDialog({
     } else {
       setForm({ name: '', email: '', password: '', specialty: '', licenseNo: '' })
     }
+  }
+  if (!open && prevOpen) {
+    setPrevOpen(false)
   }
 
   const handleSubmit = (e: React.FormEvent) => {

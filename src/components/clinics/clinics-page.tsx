@@ -532,8 +532,11 @@ function ClinicFormDialog({
   })
 
   // Reset form when clinic changes using prevClinic pattern
-  const prevClinic = useState(clinic)[0]
-  if (clinic !== prevClinic) {
+  const [prevClinic, setPrevClinic] = useState(clinic)
+  const [prevOpen, setPrevOpen] = useState(open)
+  if (clinic !== prevClinic || (open && !prevOpen)) {
+    setPrevClinic(clinic)
+    setPrevOpen(open)
     if (clinic) {
       setForm({
         name: clinic.name || '',
@@ -546,6 +549,9 @@ function ClinicFormDialog({
     } else {
       setForm({ name: '', nameEn: '', address: '', phone: '', email: '', workingHours: '' })
     }
+  }
+  if (!open && prevOpen) {
+    setPrevOpen(false)
   }
 
   const handleSubmit = (e: React.FormEvent) => {
