@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
 import { useNavigationStore } from '@/stores/navigation-store'
 import { Sidebar } from './sidebar'
 import { Header } from './header'
@@ -21,6 +22,7 @@ import { AuditLogsPage } from '@/components/audit-logs/audit-logs-page'
 import { AttendancePage } from '@/components/attendance/attendance-page'
 import { PayrollPage } from '@/components/payroll/payroll-page'
 import { ChangePasswordForm } from '@/components/auth/change-password-form'
+import { DoctorsPage } from '@/components/admin/doctors-page'
 
 export function AppLayout() {
   const currentPage = useNavigationStore((s) => s.currentPage)
@@ -66,6 +68,8 @@ export function AppLayout() {
         return <SettingsPage />
       case 'change-password':
         return <ChangePasswordForm />
+      case 'doctors':
+        return <DoctorsPage />
       default:
         return <DashboardPage />
     }
@@ -77,7 +81,17 @@ export function AppLayout() {
       <div className="flex-1 flex flex-col min-w-0">
         <Header onMenuToggle={() => setSidebarOpen(!sidebarOpen)} />
         <main className="flex-1 p-4 lg:p-6 overflow-auto">
-          {renderPage()}
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={currentPage}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+            >
+              {renderPage()}
+            </motion.div>
+          </AnimatePresence>
         </main>
         <footer className="border-t bg-white dark:bg-gray-900 px-4 py-3 text-center text-xs text-muted-foreground">
           <p>© 2025 DCMS - نظام إدارة عيادات الأسنان &nbsp;|&nbsp; الإصدار 1.0.0</p>

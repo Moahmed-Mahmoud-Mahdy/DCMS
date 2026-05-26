@@ -15,6 +15,7 @@ export type Page =
   | 'audit-logs'
   | 'settings'
   | 'change-password'
+  | 'doctors'
 
 interface NavigationState {
   currentPage: Page

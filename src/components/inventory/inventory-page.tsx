@@ -12,6 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogFooter,
@@ -32,7 +33,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { Package, Plus, Search, AlertTriangle, Edit } from 'lucide-react'
+import { Package, Plus, Search, AlertTriangle, Edit, Building2 } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
 
 export function InventoryPage() {
@@ -133,7 +134,15 @@ export function InventoryPage() {
         </Select>
       </div>
 
-      {isLoading ? (
+      {!currentClinicId ? (
+        <Card>
+          <CardContent className="py-12 text-center text-muted-foreground">
+            <Building2 className="w-12 h-12 mx-auto mb-3 opacity-30" />
+            <p className="text-lg font-medium">الرجاء اختيار عيادة من القائمة أعلاه</p>
+            <p className="text-sm mt-1">يجب تحديد عيادة لعرض بيانات المخزون</p>
+          </CardContent>
+        </Card>
+      ) : isLoading ? (
         <div className="space-y-3">{[1, 2, 3].map((i) => <Skeleton key={i} className="h-14" />)}</div>
       ) : filteredItems.length === 0 ? (
         <Card>
@@ -243,6 +252,9 @@ function InventoryFormDialog({ open, onOpenChange, item, onSubmit, isPending }: 
       <DialogContent className="max-w-lg" dir="rtl">
         <DialogHeader>
           <DialogTitle>{item ? 'تعديل العنصر' : 'إضافة عنصر جديد'}</DialogTitle>
+          <DialogDescription className="sr-only">
+            {item ? 'نموذج تعديل بيانات عنصر المخزون' : 'نموذج إضافة عنصر جديد للمخزون'}
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">

@@ -13,6 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogFooter,
@@ -42,6 +43,7 @@ import {
   Archive,
   ArchiveRestore,
   Eye,
+  Building2,
 } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
 
@@ -177,6 +179,16 @@ export function PatientsPage() {
       </div>
 
       {/* Search */}
+      {!currentClinicId ? (
+        <Card>
+          <CardContent className="py-12 text-center text-muted-foreground">
+            <Building2 className="w-12 h-12 mx-auto mb-3 opacity-30" />
+            <p className="text-lg font-medium">الرجاء اختيار عيادة من القائمة أعلاه</p>
+            <p className="text-sm mt-1">يجب تحديد عيادة لعرض بيانات المرضى</p>
+          </CardContent>
+        </Card>
+      ) : (
+      <>
       <div className="relative">
         <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
         <Input
@@ -301,6 +313,9 @@ export function PatientsPage() {
         </>
       )}
 
+      </>
+      )}
+
       {/* Patient Form Dialog */}
       <PatientFormDialog
         open={showForm}
@@ -378,6 +393,9 @@ function PatientFormDialog({
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto" dir="rtl">
         <DialogHeader>
           <DialogTitle>{patient ? 'تعديل المريض' : 'إضافة مريض جديد'}</DialogTitle>
+          <DialogDescription className="sr-only">
+            {patient ? 'نموذج تعديل بيانات المريض' : 'نموذج إضافة مريض جديد'}
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

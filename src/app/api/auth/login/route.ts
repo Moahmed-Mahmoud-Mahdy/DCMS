@@ -96,6 +96,8 @@ export async function POST(request: Request) {
       userResponse.doctorId = user.doctor.id
       userResponse.specialty = user.doctor.specialty
       userResponse.licenseNo = user.doctor.licenseNo
+      // Set clinicId to the first active clinic for DOCTOR role
+      userResponse.clinicId = user.doctor.clinics.find((c: { isActive: boolean }) => c.isActive)?.id || user.doctor.clinics[0]?.id || null
     }
 
     // Create audit log for login

@@ -12,6 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogFooter,
@@ -45,6 +46,8 @@ import {
   ArrowDownRight,
   Scale,
   BarChart3,
+  Building2,
+  Lock,
 } from 'lucide-react'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts'
 import { toast } from '@/hooks/use-toast'
@@ -82,6 +85,16 @@ export function FinancePage() {
     <div className="space-y-6">
       <h2 className="text-2xl font-bold">المالية</h2>
 
+      {!currentClinicId ? (
+        <Card>
+          <CardContent className="py-12 text-center text-muted-foreground">
+            <Building2 className="w-12 h-12 mx-auto mb-3 opacity-30" />
+            <p className="text-lg font-medium">الرجاء اختيار عيادة من القائمة أعلاه</p>
+            <p className="text-sm mt-1">يجب تحديد عيادة لعرض البيانات المالية</p>
+          </CardContent>
+        </Card>
+      ) : (
+      <>
       {/* Summary Cards with gradients */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card className="overflow-hidden border-0 shadow-sm">
@@ -194,6 +207,8 @@ export function FinancePage() {
           <CashboxTab />
         </TabsContent>
       </Tabs>
+      </>
+      )}
     </div>
   )
 }
@@ -337,6 +352,7 @@ function PaymentFormDialog({ open, onOpenChange, onSubmit, isPending }: {
       <DialogContent className="max-w-md" dir="rtl">
         <DialogHeader>
           <DialogTitle>إضافة دفعة</DialogTitle>
+          <DialogDescription className="sr-only">نموذج إضافة دفعة جديدة</DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
@@ -504,6 +520,7 @@ function ExpenseFormDialog({ open, onOpenChange, onSubmit, isPending }: {
       <DialogContent className="max-w-md" dir="rtl">
         <DialogHeader>
           <DialogTitle>إضافة مصروف</DialogTitle>
+          <DialogDescription className="sr-only">نموذج إضافة مصروف جديد</DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
@@ -548,6 +565,8 @@ function ExpenseFormDialog({ open, onOpenChange, onSubmit, isPending }: {
 function CashboxTab() {
   const { token, currentClinicId } = useAuthStore()
   const queryClient = useQueryClient()
+  const [showCloseDialog, setShowCloseDialog] = useState(false)
+  const [closeNotes, setCloseNotes] = useState('')
 
   const { data: cashboxes, isLoading } = useQuery({
     queryKey: ['cashbox', currentClinicId],
@@ -557,6 +576,18 @@ function CashboxTab() {
       })
       if (!res.ok) return []
       return res.json() as Promise<any[]>
+    },
+    enabled: !!currentClinicId,
+  })
+
+  const { data: summary } = useQuery({
+    queryKey: ['finance-summary', currentClinicId],
+    queryFn: async () => {
+      const res = await fetch(`/api/dashboard?clinicId=${currentClinicId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) return null
+      return res.json()
     },
     enabled: !!currentClinicId,
   })
@@ -579,13 +610,47 @@ function CashboxTab() {
     onError: (err) => { toast({ title: 'خطأ', description: err.message, variant: 'destructive' }) },
   })
 
+  const closeCashboxMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch('/api/cashbox/close', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ clinicId: currentClinicId, notes: closeNotes }),
+      })
+      if (!res.ok) { const err = await res.json(); throw new Error(err.error || 'فشل') }
+      return res.json()
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['cashbox'] })
+      queryClient.invalidateQueries({ queryKey: ['finance-summary'] })
+      setShowCloseDialog(false)
+      setCloseNotes('')
+      toast({ title: 'تم إغلاق اليومية بنجاح' })
+    },
+    onError: (err) => { toast({ title: 'خطأ', description: err.message, variant: 'destructive' }) },
+  })
+
   const [openingBalance, setOpeningBalance] = useState(0)
+
+  // Find today's open cashbox
+  const todayCashbox = (cashboxes || []).find((c: any) => {
+    if (!c.date) return false
+    const d = new Date(c.date)
+    const today = new Date()
+    return d.getFullYear() === today.getFullYear() && d.getMonth() === today.getMonth() && d.getDate() === today.getDate()
+  })
+
+  const todayOpening = todayCashbox?.openingBalance || 0
+  const todayIncome = summary?.revenueToday || todayCashbox?.totalIncome || 0
+  const todayExpenses = summary?.expensesToday || todayCashbox?.totalExpense || 0
+  const todayClosing = todayOpening + todayIncome - todayExpenses
+  const hasOpenCashbox = (cashboxes || []).some((c: any) => !c.isClosed)
 
   return (
     <>
-      <div className="flex items-center justify-between mb-4">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-4 gap-3">
         <h3 className="text-lg font-semibold">الخزنة</h3>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <Input
             type="number"
             placeholder="رصيد الافتتاح"
@@ -597,9 +662,20 @@ function CashboxTab() {
           <Button
             className="bg-emerald-600 hover:bg-emerald-700"
             onClick={() => openCashboxMutation.mutate({ openingBalance })}
+            disabled={openCashboxMutation.isPending}
           >
             فتح خزنة
           </Button>
+          {hasOpenCashbox && (
+            <Button
+              variant="outline"
+              className="gap-1.5 border-red-300 text-red-600 hover:bg-red-50 hover:text-red-700"
+              onClick={() => setShowCloseDialog(true)}
+            >
+              <Lock className="w-4 h-4" />
+              إغلاق اليومية
+            </Button>
+          )}
         </div>
       </div>
 
@@ -635,9 +711,16 @@ function CashboxTab() {
                     <TableCell className="text-red-600 dark:text-red-400">{c.totalExpense?.toLocaleString()} ر.س</TableCell>
                     <TableCell>{c.closingBalance?.toLocaleString() || '-'} ر.س</TableCell>
                     <TableCell>
-                      <Badge variant={c.isClosed ? 'secondary' : 'default'} className={c.isClosed ? '' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'}>
-                        {c.isClosed ? 'مغلقة' : 'مفتوحة'}
-                      </Badge>
+                      {c.isClosed ? (
+                        <Badge variant="secondary" className="gap-1">
+                          <Lock className="w-3 h-3" />
+                          تم إغلاق اليومية
+                        </Badge>
+                      ) : (
+                        <Badge variant="default" className="bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400">
+                          مفتوحة
+                        </Badge>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -646,6 +729,57 @@ function CashboxTab() {
           </div>
         </div>
       )}
+
+      {/* Daily Closing Dialog */}
+      <Dialog open={showCloseDialog} onOpenChange={setShowCloseDialog}>
+        <DialogContent className="max-w-md" dir="rtl">
+          <DialogHeader>
+            <DialogTitle>إغلاق اليومية</DialogTitle>
+            <DialogDescription className="sr-only">تأكيد إغلاق يومية الخزنة</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-3 p-4 rounded-lg bg-muted/50">
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-muted-foreground">رصيد الافتتاح</span>
+                <span className="font-semibold">{todayOpening.toLocaleString()} ر.س</span>
+              </div>
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-muted-foreground">إجمالي الإيرادات</span>
+                <span className="font-semibold text-green-600 dark:text-green-400">+{todayIncome.toLocaleString()} ر.س</span>
+              </div>
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-muted-foreground">إجمالي المصروفات</span>
+                <span className="font-semibold text-red-600 dark:text-red-400">-{todayExpenses.toLocaleString()} ر.س</span>
+              </div>
+              <div className="border-t pt-3 flex items-center justify-between">
+                <span className="font-medium">رصيد الإقفال</span>
+                <span className="text-lg font-bold">{todayClosing.toLocaleString()} ر.س</span>
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>ملاحظات</Label>
+              <Textarea
+                value={closeNotes}
+                onChange={(e) => setCloseNotes(e.target.value)}
+                placeholder="ملاحظات إضافية (اختياري)"
+                rows={2}
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setShowCloseDialog(false)}>
+                إلغاء
+              </Button>
+              <Button
+                className="bg-red-600 hover:bg-red-700 text-white"
+                disabled={closeCashboxMutation.isPending}
+                onClick={() => closeCashboxMutation.mutate()}
+              >
+                {closeCashboxMutation.isPending ? 'جاري الإغلاق...' : 'تأكيد الإغلاق'}
+              </Button>
+            </DialogFooter>
+          </div>
+        </DialogContent>
+      </Dialog>
     </>
   )
 }

@@ -21,6 +21,13 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -62,6 +69,7 @@ const pageTitles: Record<Page, string> = {
   'audit-logs': 'سجل النشاطات',
   settings: 'الإعدادات',
   'change-password': 'تغيير كلمة المرور',
+  doctors: 'إدارة الأطباء',
 }
 
 interface HeaderProps {
@@ -82,18 +90,43 @@ export function Header({ onMenuToggle }: HeaderProps) {
         ? 'طبيب'
         : 'موظف'
 
-  // Fetch clinics for doctor users
-  const { data: clinics } = useQuery({
+  // Use clinics from the auth store (populated at login for DOCTOR role)
+  const doctorClinics = user?.role === 'DOCTOR' ? (user.clinics || []) : []
+
+  // Fetch clinics for doctor users as fallback (if not in auth store)
+  const { data: fetchedClinics } = useQuery({
     queryKey: ['header-clinics', user?.id],
     queryFn: async () => {
       const res = await fetch('/api/clinics', {
         headers: { Authorization: `Bearer ${token}` },
       })
       if (!res.ok) return []
-      return res.json() as Promise<Array<{ id: string; name: string }>>
+      return res.json() as Promise<Array<{ id: string; name: string; nameEn?: string; isActive: boolean }>>
     },
-    enabled: !!token && user?.role === 'DOCTOR',
+    enabled: !!token && (user?.role === 'DOCTOR' && doctorClinics.length === 0),
   })
+
+  // SUPER_ADMIN: Fetch ALL clinics in the system
+  const { data: allClinics } = useQuery({
+    queryKey: ['all-clinics'],
+    queryFn: async () => {
+      const res = await fetch('/api/clinics?all=true', {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) return []
+      const data = await res.json()
+      // API may return array directly or { clinics: [...] }
+      return Array.isArray(data) ? data : (data.clinics || [])
+    },
+    enabled: !!token && user?.role === 'SUPER_ADMIN',
+  })
+
+  // Merge: prefer auth store clinics, fallback to fetched, or all clinics for super admin
+  const clinics = user?.role === 'SUPER_ADMIN'
+    ? (allClinics || [])
+    : doctorClinics.length > 0
+      ? doctorClinics
+      : (fetchedClinics || [])
 
   // Fetch unread notification count
   const { data: notifCount } = useQuery({
@@ -158,37 +191,24 @@ export function Header({ onMenuToggle }: HeaderProps) {
       {/* Spacer */}
       <div className="flex-1" />
 
-      {/* Clinic Selector - for DOCTOR users with multiple clinics */}
-      {user?.role === 'DOCTOR' && clinics && clinics.length > 1 && (
-        <DropdownMenu dir="rtl">
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" className="hidden sm:flex items-center gap-2 h-9">
-              <Building2 className="w-4 h-4 text-emerald-600" />
-              <span className="max-w-[140px] truncate text-sm">
-                {clinics.find((c) => c.id === currentClinicId)?.name || 'اختر عيادة'}
-              </span>
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuLabel>العيادات</DropdownMenuLabel>
-            <DropdownMenuSeparator />
+      {/* Clinic Selector - for DOCTOR and SUPER_ADMIN users */}
+      {(user?.role === 'DOCTOR' || user?.role === 'SUPER_ADMIN') && clinics && clinics.length > 0 && (
+        <Select
+          value={currentClinicId || ''}
+          onValueChange={handleClinicChange}
+        >
+          <SelectTrigger className="w-44 h-9">
+            <Building2 className="w-4 h-4 text-emerald-600 ml-1" />
+            <SelectValue placeholder="اختر عيادة" />
+          </SelectTrigger>
+          <SelectContent>
             {clinics.map((clinic) => (
-              <DropdownMenuItem
-                key={clinic.id}
-                onClick={() => handleClinicChange(clinic.id)}
-                className={cn(
-                  'flex items-center justify-between',
-                  clinic.id === currentClinicId && 'font-semibold'
-                )}
-              >
-                <span>{clinic.name}</span>
-                {clinic.id === currentClinicId && (
-                  <Check className="w-4 h-4 text-emerald-600" />
-                )}
-              </DropdownMenuItem>
+              <SelectItem key={clinic.id} value={clinic.id}>
+                {clinic.name}
+              </SelectItem>
             ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
+          </SelectContent>
+        </Select>
       )}
 
       {/* Search */}

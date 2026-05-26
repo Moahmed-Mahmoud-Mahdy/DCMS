@@ -13,18 +13,21 @@ interface AuthState {
   setUser: (user: AuthUser) => void
   setCurrentClinic: (clinicId: string) => void
   logout: () => void
+  _hydrateClinicId: () => void
 }
 
 export const useAuthStore = create<AuthState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       token: null,
       user: null,
       isAuthenticated: false,
       currentClinicId: null,
 
       setAuth: (token, user) => {
-        // If user is EMPLOYEE, set currentClinicId from their employee record
+        // For EMPLOYEE, clinicId comes directly from user.clinicId
+        // For DOCTOR, clinicId is now set by the login API (first active clinic)
+        // For SUPER_ADMIN, clinicId is null (they see all clinics)
         const clinicId = user.clinicId || null
         set({ token, user, isAuthenticated: true, currentClinicId: clinicId })
       },
@@ -37,6 +40,18 @@ export const useAuthStore = create<AuthState>()(
           isAuthenticated: false,
           currentClinicId: null,
         }),
+      // Safety mechanism: after hydration from localStorage, if user is a DOCTOR
+      // and currentClinicId is null, try to set it from the user's clinics array
+      _hydrateClinicId: () => {
+        const { user, currentClinicId } = get()
+        if (user?.role === 'DOCTOR' && !currentClinicId && user.clinics && user.clinics.length > 0) {
+          const activeClinic = user.clinics.find((c) => c.isActive)
+          const clinicId = activeClinic?.id || user.clinics[0]?.id || null
+          if (clinicId) {
+            set({ currentClinicId: clinicId })
+          }
+        }
+      },
     }),
     {
       name: 'dcms-auth',
@@ -46,6 +61,12 @@ export const useAuthStore = create<AuthState>()(
         isAuthenticated: state.isAuthenticated,
         currentClinicId: state.currentClinicId,
       }),
+      onRehydrateStorage: () => (state) => {
+        // After rehydration, fix clinicId for DOCTOR users
+        if (state) {
+          state._hydrateClinicId()
+        }
+      },
     }
   )
 )

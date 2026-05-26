@@ -92,6 +92,7 @@ const navGroups: NavGroup[] = [
   {
     title: 'النظام',
     items: [
+      { label: 'إدارة الأطباء', page: 'doctors', icon: Stethoscope },
       { label: 'سجل النشاطات', page: 'audit-logs', icon: ScrollText },
       { label: 'الإعدادات', page: 'settings', icon: Settings, module: 'settings' },
     ],
@@ -114,6 +115,8 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
 
   const isItemVisible = (item: NavItem) => {
     if (user?.role === 'SUPER_ADMIN') return true
+    // Doctors management is SUPER_ADMIN only
+    if (item.page === 'doctors') return false
     if (user?.role === 'DOCTOR') {
       // Doctors see everything except system-level items
       if (item.page === 'audit-logs') return false

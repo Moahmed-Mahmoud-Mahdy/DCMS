@@ -13,6 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogFooter,
@@ -324,6 +325,9 @@ function ClinicFormDialog({
       <DialogContent className="max-w-md" dir="rtl">
         <DialogHeader>
           <DialogTitle>{clinic ? 'تعديل العيادة' : 'إضافة عيادة جديدة'}</DialogTitle>
+          <DialogDescription className="sr-only">
+            {clinic ? 'نموذج تعديل بيانات العيادة' : 'نموذج إضافة عيادة جديدة'}
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">

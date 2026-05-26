@@ -12,6 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogFooter,
@@ -45,6 +46,7 @@ import {
   CalendarCheck2,
   ChevronLeft,
   ChevronRight,
+  Building2,
 } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, addMonths, subMonths, isToday } from 'date-fns'
@@ -246,7 +248,15 @@ export function AppointmentsPage() {
         </Button>
       </div>
 
-      {isLoading && view === 'table' ? (
+      {!currentClinicId ? (
+        <Card>
+          <CardContent className="py-12 text-center text-muted-foreground">
+            <Building2 className="w-12 h-12 mx-auto mb-3 opacity-30" />
+            <p className="text-lg font-medium">الرجاء اختيار عيادة من القائمة أعلاه</p>
+            <p className="text-sm mt-1">يجب تحديد عيادة لعرض بيانات المواعيد</p>
+          </CardContent>
+        </Card>
+      ) : isLoading && view === 'table' ? (
         <div className="space-y-3">
           {[1, 2, 3].map((i) => (
             <Skeleton key={i} className="h-14 rounded-lg" />
@@ -596,6 +606,9 @@ function AppointmentFormDialog({
       <DialogContent className="max-w-lg" dir="rtl">
         <DialogHeader>
           <DialogTitle>{appointment ? 'تعديل الموعد' : 'حجز موعد جديد'}</DialogTitle>
+          <DialogDescription className="sr-only">
+            {appointment ? 'نموذج تعديل بيانات الموعد' : 'نموذج حجز موعد جديد'}
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">

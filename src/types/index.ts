@@ -3,6 +3,13 @@ export type AppointmentStatus = 'PENDING' | 'CONFIRMED' | 'ARRIVED' | 'IN_TREATM
 export type PaymentStatus = 'PENDING' | 'PARTIAL' | 'PAID' | 'REFUNDED'
 export type AttendanceStatus = 'PRESENT' | 'ABSENT' | 'LATE' | 'HALF_DAY'
 
+export interface AuthUserClinic {
+  id: string
+  name: string
+  nameEn?: string
+  isActive: boolean
+}
+
 export interface AuthUser {
   id: string
   email: string
@@ -10,8 +17,17 @@ export interface AuthUser {
   role: UserRole
   phone?: string
   profileImage?: string
-  clinicId?: string
+  clinicId?: string | null
   permissions?: string[]
+  clinics?: AuthUserClinic[]
+  doctorId?: string
+  specialty?: string
+  licenseNo?: string
+  clinic?: {
+    id: string
+    name: string
+    nameEn?: string
+  }
 }
 
 export interface LoginResponse {

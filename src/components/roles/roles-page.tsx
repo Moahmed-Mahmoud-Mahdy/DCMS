@@ -12,6 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogFooter,
@@ -300,6 +301,9 @@ function RoleFormDialog({
       <DialogContent className="max-w-2xl max-h-[85vh]" dir="rtl">
         <DialogHeader>
           <DialogTitle>{role ? 'تعديل الدور' : 'إضافة دور جديد'}</DialogTitle>
+          <DialogDescription className="sr-only">
+            {role ? 'نموذج تعديل بيانات الدور والصلاحيات' : 'نموذج إضافة دور جديد مع الصلاحيات'}
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

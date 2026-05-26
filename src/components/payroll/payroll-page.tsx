@@ -15,6 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogFooter,
+  DialogDescription,
 } from '@/components/ui/dialog'
 import {
   Select,
@@ -190,6 +191,7 @@ export function PayrollPage() {
         <DialogContent className="max-w-md" dir="rtl">
           <DialogHeader>
             <DialogTitle>إنشاء كشف رواتب</DialogTitle>
+            <DialogDescription className="sr-only">إنشاء كشف رواتب جديد للموظفين</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">

@@ -12,6 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogFooter,
@@ -25,7 +26,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { Stethoscope, Plus, Edit, ToggleLeft, ToggleRight } from 'lucide-react'
+import { Stethoscope, Plus, Edit, ToggleLeft, ToggleRight, Building2 } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
 
 export function ServicesPage() {
@@ -135,7 +136,15 @@ export function ServicesPage() {
         </Button>
       </div>
 
-      {isLoading ? (
+      {!currentClinicId ? (
+        <Card>
+          <CardContent className="py-12 text-center text-muted-foreground">
+            <Building2 className="w-12 h-12 mx-auto mb-3 opacity-30" />
+            <p className="text-lg font-medium">الرجاء اختيار عيادة من القائمة أعلاه</p>
+            <p className="text-sm mt-1">يجب تحديد عيادة لعرض بيانات الخدمات</p>
+          </CardContent>
+        </Card>
+      ) : isLoading ? (
         <div className="space-y-3">
           {[1, 2, 3].map((i) => (
             <Skeleton key={i} className="h-14 rounded-lg" />
@@ -275,6 +284,9 @@ function ServiceFormDialog({
       <DialogContent className="max-w-md" dir="rtl">
         <DialogHeader>
           <DialogTitle>{service ? 'تعديل الخدمة' : 'إضافة خدمة جديدة'}</DialogTitle>
+          <DialogDescription className="sr-only">
+            {service ? 'نموذج تعديل بيانات الخدمة' : 'نموذج إضافة خدمة جديدة'}
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
