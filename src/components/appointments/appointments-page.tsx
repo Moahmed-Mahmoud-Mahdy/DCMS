@@ -65,6 +65,10 @@ import {
   Ban,
   UserX,
   ArrowUpRight,
+  ArrowRight,
+  ArrowLeft,
+  Search,
+  DollarSign,
 } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
 import { ExportButton } from '@/components/ui/export-button'
@@ -799,6 +803,35 @@ function CalendarView({
   )
 }
 
+// ==========================================
+// Helper: Convert 24h time to Arabic AM/PM
+// ==========================================
+
+function formatTimeArabic(time: string): string {
+  if (!time) return ''
+  const [h, m] = time.split(':').map(Number)
+  if (isNaN(h) || isNaN(m)) return time
+  const hour = h === 0 ? 12 : h > 12 ? h - 12 : h
+  const period = h >= 12 ? 'م' : 'ص'
+  return `${hour}:${m.toString().padStart(2, '0')} ${period}`
+}
+
+// Generate time slots from 9:00 to 21:00 in 30-min intervals
+function generateTimeSlots(): string[] {
+  const slots: string[] = []
+  for (let h = 9; h < 21; h++) {
+    slots.push(`${h.toString().padStart(2, '0')}:00`)
+    slots.push(`${h.toString().padStart(2, '0')}:30`)
+  }
+  return slots
+}
+
+const TIME_SLOTS = generateTimeSlots()
+
+// ==========================================
+// Wizard-Style Appointment Form Dialog
+// ==========================================
+
 function AppointmentFormDialog({
   open,
   onOpenChange,
@@ -813,6 +846,9 @@ function AppointmentFormDialog({
   isPending: boolean
 }) {
   const { token, currentClinicId } = useAuthStore()
+  const [step, setStep] = useState(1) // 1 = info, 2 = date/time
+  const [patientSearch, setPatientSearch] = useState('')
+
   const [form, setForm] = useState({
     patientId: '',
     serviceId: '',
@@ -837,6 +873,7 @@ function AppointmentFormDialog({
         notes: appointment.notes || '',
         status: appointment.status || 'PENDING',
       })
+      setStep(1)
     } else {
       setForm({
         patientId: '',
@@ -848,6 +885,7 @@ function AppointmentFormDialog({
         notes: '',
         status: 'PENDING',
       })
+      setStep(1)
     }
   }
 
@@ -888,139 +926,446 @@ function AppointmentFormDialog({
     enabled: !!currentClinicId,
   })
 
+  // Fetch booked slots for the selected date
+  const { data: dayAppointments } = useQuery({
+    queryKey: ['appointments-day', currentClinicId, form.date],
+    queryFn: async () => {
+      const params = new URLSearchParams({
+        clinicId: currentClinicId || '',
+        date: form.date,
+      })
+      const res = await fetch(`/api/appointments?${params}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) return []
+      return res.json() as Promise<any[]>
+    },
+    enabled: !!currentClinicId && !!form.date && step === 2,
+  })
+
+  // Compute booked slots
+  const bookedSlots = useMemo(() => {
+    const booked = new Set<string>()
+    ;(dayAppointments || []).forEach((apt: any) => {
+      // Exclude current appointment being edited
+      if (appointment && apt.id === appointment.id) return
+      if (apt.startTime) booked.add(apt.startTime)
+    })
+    return booked
+  }, [dayAppointments, appointment])
+
+  // Find selected patient
+  const selectedPatient = useMemo(() => {
+    if (!form.patientId || !patients) return null
+    return (patients as any[]).find((p: any) => p.id === form.patientId)
+  }, [form.patientId, patients])
+
+  // Find selected service
+  const selectedService = useMemo(() => {
+    if (!form.serviceId || !services) return null
+    return (services as any[]).find((s: any) => s.id === form.serviceId)
+  }, [form.serviceId, services])
+
+  // Find selected employee
+  const selectedEmployee = useMemo(() => {
+    if (!form.employeeId || !employees) return null
+    return (employees as any[]).find((e: any) => e.id === form.employeeId)
+  }, [form.employeeId, employees])
+
+  // Filter patients by search
+  const filteredPatients = useMemo(() => {
+    if (!patientSearch.trim()) return patients || []
+    const q = patientSearch.trim().toLowerCase()
+    return (patients || []).filter((p: any) =>
+      p.name?.toLowerCase().includes(q) || p.phone?.includes(q)
+    )
+  }, [patients, patientSearch])
+
+  // Auto-calculate endTime based on service duration
+  const handleServiceSelect = (serviceId: string) => {
+    setForm((prev) => {
+      const svc = (services as any[])?.find((s: any) => s.id === serviceId)
+      if (svc?.duration && prev.startTime) {
+        const [h, m] = prev.startTime.split(':').map(Number)
+        const totalMin = h * 60 + m + svc.duration
+        const endH = Math.floor(totalMin / 60)
+        const endM = totalMin % 60
+        return {
+          ...prev,
+          serviceId,
+          endTime: `${endH.toString().padStart(2, '0')}:${endM.toString().padStart(2, '0')}`,
+        }
+      }
+      return { ...prev, serviceId }
+    })
+  }
+
+  // Handle time slot click
+  const handleSlotClick = (slotTime: string) => {
+    if (bookedSlots.has(slotTime)) return
+    const svc = selectedService
+    let endTime = '09:30'
+    if (svc?.duration) {
+      const [h, m] = slotTime.split(':').map(Number)
+      const totalMin = h * 60 + m + svc.duration
+      const endH = Math.floor(totalMin / 60)
+      const endM = totalMin % 60
+      endTime = `${endH.toString().padStart(2, '0')}:${endM.toString().padStart(2, '0')}`
+    } else {
+      // Default 30 min
+      const [h, m] = slotTime.split(':').map(Number)
+      const totalMin = h * 60 + m + 30
+      const endH = Math.floor(totalMin / 60)
+      const endM = totalMin % 60
+      endTime = `${endH.toString().padStart(2, '0')}:${endM.toString().padStart(2, '0')}`
+    }
+    setForm((prev) => ({ ...prev, startTime: slotTime, endTime }))
+  }
+
+  const canGoNext = form.patientId
+  const canSubmit = form.patientId && form.date && form.startTime
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!form.patientId) return
+    if (!canSubmit) return
     onSubmit(form)
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg" dir="rtl">
+    <Dialog open={open} onOpenChange={(o) => {
+      onOpenChange(o)
+      if (!o) { setStep(1); setPatientSearch('') }
+    }}>
+      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto custom-scrollbar" dir="rtl">
         <DialogHeader>
           <DialogTitle>{appointment ? 'تعديل الموعد' : 'حجز موعد جديد'}</DialogTitle>
           <DialogDescription className="sr-only">
-            {appointment ? 'نموذج تعديل بيانات الموعد' : 'نموذج حجز موعد جديد'}
+            {appointment ? 'نموذج تعديل بيانات الموعد' : 'نموذج حجز موعد جديد - خطوتين'}
           </DialogDescription>
         </DialogHeader>
+
+        {/* Step Indicator */}
+        <div className="flex items-center gap-3 mb-2">
+          <div className="flex items-center gap-2 flex-1">
+            <div className={`flex items-center justify-center w-8 h-8 rounded-full text-sm font-bold transition-all duration-300 ${
+              step >= 1 ? 'bg-emerald-500 text-white' : 'bg-muted text-muted-foreground'
+            }`}>
+              {step > 1 ? <Check className="w-4 h-4" /> : '١'}
+            </div>
+            <span className={`text-xs font-medium ${step >= 1 ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}`}>
+              بيانات الموعد
+            </span>
+          </div>
+          <div className={`h-0.5 flex-1 rounded ${step >= 2 ? 'bg-emerald-500' : 'bg-muted'}`} />
+          <div className="flex items-center gap-2 flex-1">
+            <div className={`flex items-center justify-center w-8 h-8 rounded-full text-sm font-bold transition-all duration-300 ${
+              step >= 2 ? 'bg-emerald-500 text-white' : 'bg-muted text-muted-foreground'
+            }`}>
+              ٢
+            </div>
+            <span className={`text-xs font-medium ${step >= 2 ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}`}>
+              الوقت والتاريخ
+            </span>
+          </div>
+        </div>
+
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-2">
-            <Label>المريض *</Label>
-            <Select value={form.patientId} onValueChange={(v) => setForm({ ...form, patientId: v })}>
-              <SelectTrigger>
-                <SelectValue placeholder="اختر المريض" />
-              </SelectTrigger>
-              <SelectContent>
-                {(patients || []).map((p: any) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    {p.name} - {p.phone}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          {/* ====== STEP 1: Patient, Service, Doctor ====== */}
+          {step === 1 && (
+            <div className="space-y-4">
+              {/* Patient Selection with Search */}
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">المريض *</Label>
+                <div className="relative">
+                  <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                  <Input
+                    placeholder="بحث عن مريض بالاسم أو الهاتف..."
+                    value={patientSearch}
+                    onChange={(e) => setPatientSearch(e.target.value)}
+                    className="pr-9 mb-2"
+                  />
+                </div>
+                <Select value={form.patientId} onValueChange={(v) => { setForm({ ...form, patientId: v }); setPatientSearch('') }}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="اختر المريض" />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-52">
+                    {filteredPatients.map((p: any) => (
+                      <SelectItem key={p.id} value={p.id}>
+                        <div className="flex items-center gap-2">
+                          <div className="w-6 h-6 rounded-full bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 flex items-center justify-center text-[10px] font-bold">
+                            {p.name?.charAt(0)}
+                          </div>
+                          <span>{p.name}</span>
+                          <span className="text-muted-foreground text-xs">{p.phone}</span>
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label>الخدمة</Label>
-              <Select value={form.serviceId} onValueChange={(v) => setForm({ ...form, serviceId: v })}>
-                <SelectTrigger>
-                  <SelectValue placeholder="اختر الخدمة" />
-                </SelectTrigger>
-                <SelectContent>
-                  {(services || []).map((s: any) => (
-                    <SelectItem key={s.id} value={s.id}>
-                      {s.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>الموظف المسؤول</Label>
-              <Select value={form.employeeId} onValueChange={(v) => setForm({ ...form, employeeId: v })}>
-                <SelectTrigger>
-                  <SelectValue placeholder="اختر الموظف" />
-                </SelectTrigger>
-                <SelectContent>
-                  {(employees || []).map((emp: any) => (
-                    <SelectItem key={emp.id} value={emp.id}>
-                      {emp.user?.name || emp.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
+              {/* Service Selection */}
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">الخدمة</Label>
+                <Select value={form.serviceId} onValueChange={handleServiceSelect}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="اختر الخدمة" />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-52">
+                    {(services || []).map((s: any) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        <div className="flex items-center justify-between w-full gap-3">
+                          <span>{s.name}</span>
+                          <span className="text-xs text-muted-foreground tabular-nums">
+                            {s.duration ? `${s.duration} د` : ''} {s.price ? `${s.price} ر.س` : ''}
+                          </span>
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
 
-          <div className="space-y-2">
-            <Label>التاريخ</Label>
-            <Input
-              type="date"
-              value={form.date}
-              onChange={(e) => setForm({ ...form, date: e.target.value })}
-              dir="ltr"
-            />
-          </div>
+              {/* Service Preview Card */}
+              {selectedService && (
+                <div className="bg-gradient-to-l from-emerald-50 to-teal-50 dark:from-emerald-950/30 dark:to-teal-950/30 border border-emerald-200/50 dark:border-emerald-800/30 rounded-xl p-4">
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-emerald-100 dark:bg-emerald-900/50 flex items-center justify-center shrink-0">
+                      <Stethoscope className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-semibold text-sm truncate">{selectedService.name}</p>
+                      <div className="flex items-center gap-3 mt-1.5">
+                        {selectedService.duration && (
+                          <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <Clock className="w-3.5 h-3.5" />
+                            <span>{selectedService.duration} دقيقة</span>
+                          </div>
+                        )}
+                        {selectedService.price > 0 && (
+                          <div className="flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                            <DollarSign className="w-3.5 h-3.5" />
+                            <span>{selectedService.price.toLocaleString()} ر.س</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
 
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label>وقت البدء</Label>
-              <Input
-                type="time"
-                value={form.startTime}
-                onChange={(e) => setForm({ ...form, startTime: e.target.value })}
-                dir="ltr"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>وقت الانتهاء</Label>
-              <Input
-                type="time"
-                value={form.endTime}
-                onChange={(e) => setForm({ ...form, endTime: e.target.value })}
-                dir="ltr"
-              />
-            </div>
-          </div>
+              {/* Employee/Doctor Selection */}
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">الطبيب / الموظف المسؤول</Label>
+                <Select value={form.employeeId} onValueChange={(v) => setForm({ ...form, employeeId: v })}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="اختر الطبيب" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(employees || []).map((emp: any) => (
+                      <SelectItem key={emp.id} value={emp.id}>
+                        <div className="flex items-center gap-2">
+                          <div className="w-6 h-6 rounded-full bg-teal-100 dark:bg-teal-900/30 text-teal-700 dark:text-teal-400 flex items-center justify-center text-[10px] font-bold">
+                            {(emp.user?.name || emp.name || '?').charAt(0)}
+                          </div>
+                          <span>{emp.user?.name || emp.name}</span>
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
 
-          {appointment && (
-            <div className="space-y-2">
-              <Label>الحالة</Label>
-              <Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v })}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="PENDING">بانتظار التأكيد</SelectItem>
-                  <SelectItem value="CONFIRMED">مؤكد</SelectItem>
-                  <SelectItem value="ARRIVED">حضر</SelectItem>
-                  <SelectItem value="IN_TREATMENT">تحت العلاج</SelectItem>
-                  <SelectItem value="COMPLETED">مكتمل</SelectItem>
-                  <SelectItem value="CANCELLED">ملغي</SelectItem>
-                  <SelectItem value="NO_SHOW">لم يحضر</SelectItem>
-                </SelectContent>
-              </Select>
+              {/* Edit mode: Status */}
+              {appointment && (
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium">الحالة</Label>
+                  <Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v })}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="PENDING">بانتظار التأكيد</SelectItem>
+                      <SelectItem value="CONFIRMED">مؤكد</SelectItem>
+                      <SelectItem value="ARRIVED">حضر</SelectItem>
+                      <SelectItem value="IN_TREATMENT">تحت العلاج</SelectItem>
+                      <SelectItem value="COMPLETED">مكتمل</SelectItem>
+                      <SelectItem value="CANCELLED">ملغي</SelectItem>
+                      <SelectItem value="NO_SHOW">لم يحضر</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
+              {/* Preview Card between steps */}
+              {form.patientId && (
+                <div className="bg-muted/30 dark:bg-muted/20 rounded-lg p-3 border border-dashed">
+                  <p className="text-xs text-muted-foreground mb-2 font-medium">ملخص الاختيار</p>
+                  <div className="flex flex-wrap gap-2">
+                    {selectedPatient && (
+                      <span className="inline-flex items-center gap-1 text-xs bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 px-2 py-1 rounded-full">
+                        <div className="w-4 h-4 rounded-full bg-emerald-200 dark:bg-emerald-800 flex items-center justify-center text-[8px] font-bold">
+                          {selectedPatient.name?.charAt(0)}
+                        </div>
+                        {selectedPatient.name}
+                      </span>
+                    )}
+                    {selectedService && (
+                      <span className="inline-flex items-center gap-1 text-xs bg-teal-100 dark:bg-teal-900/30 text-teal-700 dark:text-teal-400 px-2 py-1 rounded-full">
+                        <Stethoscope className="w-3 h-3" />
+                        {selectedService.name}
+                      </span>
+                    )}
+                    {selectedEmployee && (
+                      <span className="inline-flex items-center gap-1 text-xs bg-cyan-100 dark:bg-cyan-900/30 text-cyan-700 dark:text-cyan-400 px-2 py-1 rounded-full">
+                        <UserCheck className="w-3 h-3" />
+                        {selectedEmployee.user?.name || selectedEmployee.name}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
-          <div className="space-y-2">
-            <Label>ملاحظات</Label>
-            <Textarea
-              value={form.notes}
-              onChange={(e) => setForm({ ...form, notes: e.target.value })}
-              rows={2}
-            />
-          </div>
+          {/* ====== STEP 2: Date, Time Slots, Notes ====== */}
+          {step === 2 && (
+            <div className="space-y-4">
+              {/* Date Selection */}
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">التاريخ</Label>
+                <Input
+                  type="date"
+                  value={form.date}
+                  onChange={(e) => setForm({ ...form, date: e.target.value })}
+                  dir="ltr"
+                  className="w-full"
+                />
+              </div>
 
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              إلغاء
-            </Button>
-            <Button type="submit" className="bg-emerald-600 hover:bg-emerald-700" disabled={isPending}>
-              {isPending ? 'جاري الحفظ...' : appointment ? 'تحديث' : 'حجز'}
-            </Button>
-          </DialogFooter>
+              {/* Time Slots Grid */}
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">وقت الموعد</Label>
+                <div className="grid grid-cols-3 gap-2">
+                  {TIME_SLOTS.map((slot) => {
+                    const isBooked = bookedSlots.has(slot)
+                    const isSelected = form.startTime === slot
+                    return (
+                      <button
+                        key={slot}
+                        type="button"
+                        disabled={isBooked}
+                        onClick={() => handleSlotClick(slot)}
+                        className={`
+                          relative py-2.5 px-2 rounded-lg text-sm font-medium transition-all duration-200
+                          ${isBooked
+                            ? 'bg-gray-100 dark:bg-gray-800 text-gray-400 dark:text-gray-600 cursor-not-allowed line-through'
+                            : isSelected
+                              ? 'bg-emerald-500 text-white shadow-md ring-2 ring-emerald-300 dark:ring-emerald-700 scale-[1.02]'
+                              : 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 border border-emerald-200/50 dark:border-emerald-800/30'
+                          }
+                        `}
+                      >
+                        <span dir="ltr">{formatTimeArabic(slot)}</span>
+                        {isBooked && (
+                          <span className="absolute -top-1 -left-1 w-3.5 h-3.5 bg-red-400 rounded-full flex items-center justify-center">
+                            <XCircle className="w-2.5 h-2.5 text-white" />
+                          </span>
+                        )}
+                        {isSelected && (
+                          <span className="absolute -top-1 -left-1 w-3.5 h-3.5 bg-emerald-600 rounded-full flex items-center justify-center">
+                            <Check className="w-2.5 h-2.5 text-white" />
+                          </span>
+                        )}
+                      </button>
+                    )
+                  })}
+                </div>
+                <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-3 h-3 rounded bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200/50 dark:border-emerald-800/30" />
+                    <span>متاح</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-3 h-3 rounded bg-emerald-500" />
+                    <span>محدد</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-3 h-3 rounded bg-gray-100 dark:bg-gray-800 line-through" />
+                    <span>محجوز</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Selected Time Display */}
+              {form.startTime && (
+                <div className="bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200/50 dark:border-emerald-800/30 rounded-lg p-3 flex items-center gap-3">
+                  <Clock className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                  <div>
+                    <p className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">
+                      {formatTimeArabic(form.startTime)} - {formatTimeArabic(form.endTime)}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {new Date(form.date).toLocaleDateString('ar-SA', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* Notes */}
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">ملاحظات</Label>
+                <Textarea
+                  value={form.notes}
+                  onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                  rows={2}
+                  placeholder="أضف ملاحظات اختيارية..."
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Footer with step navigation */}
+          <div className="flex items-center justify-between pt-2">
+            {step === 1 ? (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => onOpenChange(false)}
+                >
+                  إلغاء
+                </Button>
+                <Button
+                  type="button"
+                  className="bg-emerald-600 hover:bg-emerald-700 gap-1.5"
+                  disabled={!canGoNext}
+                  onClick={() => setStep(2)}
+                >
+                  التالي
+                  <ArrowLeft className="w-4 h-4" />
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="gap-1.5"
+                  onClick={() => setStep(1)}
+                >
+                  <ArrowRight className="w-4 h-4" />
+                  السابق
+                </Button>
+                <Button
+                  type="submit"
+                  className="bg-emerald-600 hover:bg-emerald-700"
+                  disabled={!canSubmit || isPending}
+                >
+                  {isPending ? 'جاري الحفظ...' : appointment ? 'تحديث' : 'حجز الموعد'}
+                </Button>
+              </>
+            )}
+          </div>
         </form>
       </DialogContent>
     </Dialog>

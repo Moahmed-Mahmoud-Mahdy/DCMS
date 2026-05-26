@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useCallback } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@/stores/auth-store'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -58,10 +58,14 @@ import {
   Banknote,
   CreditCard as CardIcon,
   ArrowRightLeft,
+  Download,
+  Share2,
 } from 'lucide-react'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts'
 import { toast } from '@/hooks/use-toast'
 import { ExportButton } from '@/components/ui/export-button'
+import { InvoiceTemplate } from '@/components/finance/invoice-template'
+import { generateInvoicePDF, downloadInvoiceHTML } from '@/lib/pdf-invoice'
 
 // ==========================================
 // Types
@@ -576,20 +580,112 @@ function ReceiptDialog({ payment, open, onOpenChange }: {
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
-  if (!payment) return null
+  const { token, currentClinicId } = useAuthStore()
+  const [isGenerating, setIsGenerating] = useState(false)
 
-  const receiptNumber = `REC-${payment.id?.slice(-6).toUpperCase() || '000000'}`
+  // Fetch clinic info for the receipt
+  const { data: clinics } = useQuery({
+    queryKey: ['clinics-list'],
+    queryFn: async () => {
+      const res = await fetch('/api/clinics?all=true', {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) return []
+      return res.json() as Promise<any[]>
+    },
+    enabled: !!token,
+  })
+
+  const clinic = (clinics || []).find((c: any) => c.id === currentClinicId) || (clinics || [])[0]
+
   const methodLabels: Record<string, string> = { cash: 'نقدي', card: 'بطاقة', transfer: 'تحويل' }
   const statusLabels: Record<string, { label: string; className: string }> = {
-    PENDING: { label: 'معلق', className: 'bg-yellow-100 text-yellow-700 border-yellow-300' },
-    PARTIAL: { label: 'جزئي', className: 'bg-blue-100 text-blue-700 border-blue-300' },
-    PAID: { label: 'مدفوع', className: 'bg-green-100 text-green-700 border-green-300' },
-    REFUNDED: { label: 'مسترد', className: 'bg-red-100 text-red-700 border-red-300' },
+    PENDING: { label: 'معلق', className: 'bg-yellow-100 text-yellow-700 border-yellow-300 dark:bg-yellow-900/30 dark:text-yellow-400 dark:border-yellow-700' },
+    PARTIAL: { label: 'جزئي', className: 'bg-blue-100 text-blue-700 border-blue-300 dark:bg-blue-900/30 dark:text-blue-400 dark:border-blue-700' },
+    PAID: { label: 'مدفوع', className: 'bg-green-100 text-green-700 border-green-300 dark:bg-green-900/30 dark:text-green-400 dark:border-green-700' },
+    REFUNDED: { label: 'مسترد', className: 'bg-red-100 text-red-700 border-red-300 dark:bg-red-900/30 dark:text-red-400 dark:border-red-700' },
   }
-  const status = statusLabels[payment.status] || statusLabels.PENDING
-  const dateStr = payment.paidAt
-    ? new Date(payment.paidAt).toLocaleDateString('ar-SA', { year: 'numeric', month: 'long', day: 'numeric' })
-    : new Date(payment.createdAt).toLocaleDateString('ar-SA', { year: 'numeric', month: 'long', day: 'numeric' })
+
+  const receiptNumber = payment ? `REC-${payment.id?.slice(-6).toUpperCase() || '000000'}` : 'REC-000000'
+  const status = payment ? (statusLabels[payment.status] || statusLabels.PENDING) : statusLabels.PENDING
+  const dateStr = payment
+    ? (payment.paidAt
+        ? new Date(payment.paidAt).toLocaleDateString('ar-SA', { year: 'numeric', month: 'long', day: 'numeric' })
+        : new Date(payment.createdAt).toLocaleDateString('ar-SA', { year: 'numeric', month: 'long', day: 'numeric' }))
+    : ''
+
+  const handleDownloadPDF = useCallback(() => {
+    if (!payment) return
+    setIsGenerating(true)
+    try {
+      generateInvoicePDF({
+        receiptNumber,
+        amount: payment.amount || 0,
+        paid: payment.paid || 0,
+        remaining: payment.remaining || 0,
+        method: payment.method || 'cash',
+        methodLabel: methodLabels[payment.method] || '-',
+        status: payment.status || 'PENDING',
+        statusLabel: status.label,
+        statusColor: '',
+        notes: payment.notes,
+        date: dateStr,
+        createdAt: payment.createdAt,
+        patientName: payment.patient?.name || '-',
+        patientPhone: payment.patient?.phone,
+        clinicName: clinic?.name || 'عيادة الأسنان',
+        clinicNameEn: clinic?.nameEn || 'Dental Clinic',
+        clinicPhone: clinic?.phone,
+        clinicAddress: clinic?.address,
+      })
+      toast({ title: 'جاري إنشاء ملف PDF' })
+    } catch {
+      toast({ title: 'خطأ في إنشاء PDF', variant: 'destructive' })
+    } finally {
+      setTimeout(() => setIsGenerating(false), 1500)
+    }
+  }, [payment, receiptNumber, dateStr, status, clinic])
+
+  const handleDownloadHTML = useCallback(() => {
+    if (!payment) return
+    downloadInvoiceHTML({
+      receiptNumber,
+      amount: payment.amount || 0,
+      paid: payment.paid || 0,
+      remaining: payment.remaining || 0,
+      method: payment.method || 'cash',
+      methodLabel: methodLabels[payment.method] || '-',
+      status: payment.status || 'PENDING',
+      statusLabel: status.label,
+      statusColor: '',
+      notes: payment.notes,
+      date: dateStr,
+      createdAt: payment.createdAt,
+      patientName: payment.patient?.name || '-',
+      patientPhone: payment.patient?.phone,
+      clinicName: clinic?.name || 'عيادة الأسنان',
+      clinicNameEn: clinic?.nameEn || 'Dental Clinic',
+      clinicPhone: clinic?.phone,
+      clinicAddress: clinic?.address,
+    })
+    toast({ title: 'تم تحميل الإيصال' })
+  }, [payment, receiptNumber, dateStr, status, clinic])
+
+  const handleShare = useCallback(() => {
+    if (!payment) return
+    const text = `إيصال دفع - ${receiptNumber}\nالمريض: ${payment.patient?.name || '-'}\nالمبلغ: ${payment.amount?.toLocaleString()} ر.س\nالمدفوع: ${payment.paid?.toLocaleString()} ر.س\nالتاريخ: ${dateStr}`
+    if (navigator.share) {
+      navigator.share({ title: `إيصال ${receiptNumber}`, text }).catch(() => {})
+    } else {
+      navigator.clipboard.writeText(text).then(() => {
+        toast({ title: 'تم نسخ الإيصال إلى الحافظة' })
+      }).catch(() => {
+        toast({ title: 'فشل نسخ الإيصال', variant: 'destructive' })
+      })
+    }
+  }, [payment, receiptNumber, dateStr])
+
+  if (!payment) return null
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -599,121 +695,59 @@ function ReceiptDialog({ payment, open, onOpenChange }: {
             <FileText className="w-5 h-5 text-emerald-600" />
             إيصال دفع
           </DialogTitle>
-          <DialogDescription className="sr-only">إيصال دفع للمعاينة والطباعة</DialogDescription>
+          <DialogDescription className="sr-only">إيصال دفع للمعاينة والطباعة والتحميل</DialogDescription>
         </DialogHeader>
 
-        {/* Receipt Content - this is what gets printed */}
-        <div id="receipt-content" className="receipt-print-area">
-          <div className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg overflow-hidden">
-            {/* Header with gradient */}
-            <div className="bg-gradient-to-l from-emerald-500 to-teal-600 p-4 text-white text-center">
-              <div className="flex items-center justify-center gap-2 mb-1">
-                <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
-                  <Sparkles className="w-5 h-5 text-white" />
-                </div>
-                <h3 className="text-lg font-bold">عيادة الأسنان</h3>
-              </div>
-              <p className="text-sm text-white/80">Dental Clinic</p>
-            </div>
-
-            {/* Receipt Title */}
-            <div className="bg-emerald-50 dark:bg-emerald-950/30 py-2 text-center border-b border-dashed border-gray-200 dark:border-gray-700">
-              <p className="text-sm font-bold text-emerald-700 dark:text-emerald-400">إيصال دفع</p>
-              <p className="text-xs text-muted-foreground">{receiptNumber}</p>
-            </div>
-
-            {/* Receipt Body */}
-            <div className="p-4 space-y-3">
-              {/* Patient Name */}
-              <div className="flex items-center justify-between py-1">
-                <span className="text-sm text-muted-foreground">المريض</span>
-                <span className="text-sm font-semibold">{payment.patient?.name || '-'}</span>
-              </div>
-
-              {/* Date */}
-              <div className="flex items-center justify-between py-1">
-                <span className="text-sm text-muted-foreground">التاريخ</span>
-                <span className="text-sm font-medium">{dateStr}</span>
-              </div>
-
-              <Separator />
-
-              {/* Payment Details */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between py-1">
-                  <span className="text-sm text-muted-foreground">المبلغ الإجمالي</span>
-                  <span className="text-sm font-bold">{payment.amount?.toLocaleString()} ر.س</span>
-                </div>
-                <div className="flex items-center justify-between py-1">
-                  <span className="text-sm text-muted-foreground">المدفوع</span>
-                  <span className="text-sm font-bold text-green-600 dark:text-green-400">{payment.paid?.toLocaleString()} ر.س</span>
-                </div>
-                <div className="flex items-center justify-between py-1">
-                  <span className="text-sm text-muted-foreground">المتبقي</span>
-                  <span className="text-sm font-bold text-red-600 dark:text-red-400">{payment.remaining?.toLocaleString()} ر.س</span>
-                </div>
-              </div>
-
-              <Separator />
-
-              {/* Payment Method */}
-              <div className="flex items-center justify-between py-1">
-                <span className="text-sm text-muted-foreground">طريقة الدفع</span>
-                <span className="text-sm font-semibold">{methodLabels[payment.method] || '-'}</span>
-              </div>
-
-              {/* Status */}
-              <div className="flex items-center justify-between py-1">
-                <span className="text-sm text-muted-foreground">الحالة</span>
-                <span className={`inline-block text-xs px-2.5 py-1 rounded-full font-medium border ${status.className}`}>
-                  {status.label}
-                </span>
-              </div>
-
-              {/* Notes */}
-              {payment.notes && (
-                <>
-                  <Separator />
-                  <div className="py-1">
-                    <span className="text-sm text-muted-foreground">ملاحظات</span>
-                    <p className="text-sm mt-1">{payment.notes}</p>
-                  </div>
-                </>
-              )}
-            </div>
-
-            {/* QR Code Placeholder & Footer */}
-            <div className="border-t border-dashed border-gray-200 dark:border-gray-700 p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-bold text-emerald-700 dark:text-emerald-400">شكراً لزيارتكم</p>
-                  <div className="flex items-center gap-1 mt-1 text-xs text-muted-foreground">
-                    <Phone className="w-3 h-3" />
-                    <span>+966 50 000 0000</span>
-                  </div>
-                </div>
-                {/* QR Code Placeholder */}
-                <div className="w-14 h-14 border-2 border-gray-300 dark:border-gray-600 rounded flex items-center justify-center">
-                  <div className="text-center">
-                    <QrCode className="w-6 h-6 text-gray-400 mx-auto" />
-                    <span className="text-[8px] text-gray-400">QR</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+        {/* Receipt Content - uses the InvoiceTemplate component */}
+        <div id="receipt-content" className="receipt-print-area max-h-[65vh] overflow-y-auto custom-scrollbar">
+          <InvoiceTemplate
+            receiptNumber={receiptNumber}
+            amount={payment.amount || 0}
+            paid={payment.paid || 0}
+            remaining={payment.remaining || 0}
+            method={payment.method || 'cash'}
+            methodLabel={methodLabels[payment.method] || '-'}
+            status={payment.status || 'PENDING'}
+            statusLabel={status.label}
+            statusClassName={status.className}
+            notes={payment.notes}
+            date={dateStr}
+            patientName={payment.patient?.name || '-'}
+            patientPhone={payment.patient?.phone}
+            clinicName={clinic?.name || 'عيادة الأسنان'}
+            clinicNameEn={clinic?.nameEn || 'Dental Clinic'}
+            clinicPhone={clinic?.phone}
+            clinicAddress={clinic?.address}
+          />
         </div>
 
-        <DialogFooter className="gap-2 no-print">
+        <DialogFooter className="gap-2 no-print flex-row flex-wrap">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             إغلاق
           </Button>
           <Button
+            variant="outline"
+            className="gap-1.5 text-teal-600 border-teal-200 hover:bg-teal-50 dark:border-teal-800 dark:hover:bg-teal-900/20"
+            onClick={handleShare}
+          >
+            <Share2 className="w-4 h-4" />
+            مشاركة
+          </Button>
+          <Button
+            variant="outline"
+            className="gap-1.5 text-emerald-600 border-emerald-200 hover:bg-emerald-50 dark:border-emerald-800 dark:hover:bg-emerald-900/20"
+            onClick={handleDownloadHTML}
+          >
+            <Download className="w-4 h-4" />
+            تحميل
+          </Button>
+          <Button
             className="bg-emerald-600 hover:bg-emerald-700 gap-1.5"
-            onClick={() => window.print()}
+            onClick={handleDownloadPDF}
+            disabled={isGenerating}
           >
             <Printer className="w-4 h-4" />
-            طباعة
+            {isGenerating ? 'جاري الإنشاء...' : 'طباعة PDF'}
           </Button>
         </DialogFooter>
       </DialogContent>

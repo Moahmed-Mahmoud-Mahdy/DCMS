@@ -75,6 +75,24 @@ export async function POST(request: NextRequest) {
       },
     })
 
+    // Broadcast via WebSocket notification service (fire-and-forget)
+    try {
+      await fetch('http://localhost:3003/broadcast', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          clinicId,
+          title,
+          message,
+          type,
+          userId: userId || null,
+        }),
+      })
+    } catch (e) {
+      // Don't fail the request if socket broadcast fails
+      console.error('Socket broadcast failed:', e)
+    }
+
     return NextResponse.json(notification, { status: 201 })
   } catch (error) {
     console.error('Create notification error:', error)

@@ -17,6 +17,7 @@ export type Page =
   | 'change-password'
   | 'doctors'
   | 'users'
+  | 'booking'
 
 interface NavigationState {
   currentPage: Page

@@ -1,6 +1,166 @@
 # DCMS - Dental Clinic Management System - Worklog
 
-## Project Status: PHASE 8 COMPLETE - Notifications, Data Seeding, User Management
+## Project Status: PHASE 9 - Real-time Notifications, Online Booking, PDF Invoices
+
+---
+Task ID: 9-a
+Agent: WebSocket Notifications & Online Booking Agent
+Task: Add Real-time WebSocket Notifications and Online Booking Page
+
+Work Log:
+
+### Part 1: Real-time WebSocket Notification System
+
+- **Created Socket.io Notification Mini-Service** (`mini-services/notification-service/`):
+  - Socket.io server on port 3003 with clinic room management (join-clinic, leave-clinic)
+  - `notification:create` event relays notifications to clinic rooms
+  - HTTP `/broadcast` POST endpoint for REST API integration
+  - HTTP `/health` GET endpoint for health checks
+  - CORS enabled, ping timeout/interval configured
+
+- **Installed socket.io-client** in main project (v4.8.3)
+
+- **Created useNotificationSocket Hook** (`src/hooks/use-notification-socket.ts`):
+  - Connects to `/?XTransformPort=3003` per Caddy gateway rules
+  - Joins room for current clinicId, listens for `notification:new` events
+  - Invalidates TanStack Query cache for notifications on new notification
+  - Shows toast with notification title/message
+  - Auto-reconnect (10 attempts, 2s delay), cleanup on unmount
+  - Handles clinic change (leave old room, join new room)
+
+- **Integrated Socket into Notification API** (`src/app/api/notifications/route.ts`):
+  - After creating notification in DB, makes HTTP POST to `http://localhost:3003/broadcast`
+  - Fire-and-forget: doesn't fail if socket broadcast fails
+
+- **Integrated Socket into Notifications Page** (`src/components/notifications/notifications-page.tsx`):
+  - Added `useNotificationSocket()` hook for real-time updates and toast
+
+### Part 2: Online Booking Page
+
+- **Created Public Booking API** (`src/app/api/booking/route.ts`):
+  - GET: Returns active clinics with services (no auth required)
+  - POST: Creates appointment from public booking (no auth)
+    - Validates required fields, verifies clinic/service
+    - Auto-creates patient by phone number match
+    - Checks for conflicting appointments (returns 409)
+    - Creates PENDING appointment, notification, and socket broadcast
+    - Returns success with appointmentId
+
+- **Created Booking Page Component** (`src/components/booking/booking-page.tsx`):
+  - Multi-step wizard form (3 steps): Select Clinic → Select Service + Date/Time → Patient Info + Confirmation
+  - Step indicator with numbered circles and progress lines
+  - Date picker (HTML date input), time slots grid (9AM-9PM, 30-min intervals)
+  - Arabic AM/PM time format, booking summary card
+  - Success screen with appointment ID
+  - All Arabic, RTL, emerald/teal theme, dark mode, full-page layout
+
+- **Updated Navigation Store**: Added 'booking' to Page type
+- **Updated App Layout**: Booking page renders full-screen without sidebar/header/footer
+- **Updated Main Page**: Booking accessible without authentication
+- **Added Navigation**: "حجز أونلاين" in sidebar (عام group) + "حجز موعد أونلاين" button on login page
+
+### Testing Results
+- Lint: zero errors ✅
+- Booking GET API: returns clinics with services ✅
+- Booking POST API: creates appointment, returns appointmentId ✅
+- Duplicate booking: returns 409 conflict ✅
+- Notification service health/broadcast: working ✅
+- Dev server: no errors ✅
+
+Stage Summary:
+- Real-time WebSocket notification system with Socket.io mini-service
+- Client socket hook with auto-reconnect, room management, toast notifications
+- Notification API broadcasts via socket after DB creation
+- Public online booking page with 3-step wizard (Arabic RTL, emerald theme)
+- Booking accessible without auth (from login and sidebar)
+- Zero lint errors, zero runtime errors
+
+---
+Task ID: 9-b
+Agent: PDF & Appointment Enhancement Agent
+Task: Add PDF Invoice Generation and Enhance Appointment Booking Styling
+
+Work Log:
+
+### Part 1: PDF Invoice Generation
+
+- **Created PDF Invoice Generator Utility** (`src/lib/pdf-invoice.ts`):
+  - `generateInvoicePDF(invoice)` function that creates a hidden iframe with a styled invoice template and triggers the browser's print functionality
+  - `downloadInvoiceHTML(invoice)` function that downloads the invoice as a standalone HTML file (can be opened and printed as PDF)
+  - Full Arabic RTL HTML template with Tajawal font, emerald/teal gradient header, receipt metadata, payment amounts in highlighted box, QR placeholder, clinic footer
+  - Professional print styles (@media print) — white background, no shadows, full width
+  - InvoiceData interface supporting payment info, patient info, and clinic info
+
+- **Created Invoice Template Component** (`src/components/finance/invoice-template.tsx`):
+  - Reusable React component that renders a professional invoice for screen display
+  - Props: payment data (receiptNumber, amount, paid, remaining, method, status, notes, date), patient data (name, phone), clinic data (name, nameEn, phone, address)
+  - Features: gradient header with Sparkles icon, receipt title bar with number, highlighted payment amounts box with emerald background, status badge, notes section, QR code placeholder, clinic footer with MapPin and Phone icons
+  - Optimized for both screen display and PDF generation
+  - Full dark mode support with appropriate color variants
+  - All text in Arabic, RTL layout
+
+- **Enhanced Receipt Dialog** (`src/components/finance/finance-page.tsx`):
+  - Replaced inline receipt HTML with `InvoiceTemplate` component for DRY code
+  - Added "تحميل PDF" (Download PDF) button using `downloadInvoiceHTML()` — downloads invoice as HTML file that can be printed to PDF
+  - Added "طباعة PDF" (Print PDF) button using `generateInvoicePDF()` — generates and prints invoice via hidden iframe
+  - Added "مشاركة" (Share) button — uses Web Share API if available, otherwise copies receipt text to clipboard
+  - Fetches actual clinic data from `/api/clinics?all=true` for dynamic clinic name, phone, and address in receipts
+  - Added loading state for PDF generation (isGenerating state)
+  - Scrollable receipt content area with `max-h-[65vh] overflow-y-auto custom-scrollbar`
+  - Better dark mode status badge variants
+  - Moved all hooks before early return to fix React hooks rules-of-hooks error
+  - Added `useCallback` import and proper dependency arrays
+
+### Part 2: Enhanced Appointment Booking Experience
+
+- **Wizard-Style Appointment Dialog** (`src/components/appointments/appointments-page.tsx`):
+  - Transformed the single-form dialog into a 2-step wizard
+  - **Step Indicator**: Visual progress indicator at top with numbered circles (١, ٢) and labels ("بيانات الموعد", "الوقت والتاريخ"), connected by a progress line that fills emerald when advancing
+  - **Step 1 - بيانات الموعد**:
+    - Searchable patient dropdown with search input (Search icon, filters by name/phone)
+    - Service selection dropdown with inline duration/price preview in each option
+    - **Service Preview Card**: When a service is selected, shows an emerald/teal gradient card with Stethoscope icon, service name, duration (Clock icon), and price (DollarSign icon in emerald)
+    - Doctor/employee selection with avatar circles in dropdown
+    - **Selection Summary Preview**: Dashed-border card showing selected patient, service, and doctor as colored badges (emerald for patient, teal for service, cyan for doctor)
+    - Edit mode: Status selection dropdown
+  - **Step 2 - الوقت والتاريخ**:
+    - Date input field
+    - **Visual Time Slots Grid**: 24 time slots (9:00 AM - 9:00 PM, 30-min intervals) displayed in a 3-column grid
+      - Available slots: emerald background with hover effect and border
+      - Selected slot: emerald-500 solid fill with ring-2 highlight and Check icon badge
+      - Booked slots: gray/disabled with line-through and XCircle icon badge
+      - Legend showing available/selected/booked states
+    - **Selected Time Display Card**: Shows selected time range in emerald card with Clock icon and Arabic formatted date
+    - Auto-calculates end time based on service duration when selecting a slot
+    - Notes textarea with placeholder
+  - **Navigation**: "التالي" (Next) / "السابق" (Previous) buttons with ArrowLeft/ArrowRight icons
+  - Step resets to 1 when dialog closes
+  - Form validation: can't proceed to step 2 without patient selection, can't submit without date and time
+  - Fetches booked slots from API for selected date (excludes current appointment when editing)
+
+- **Helper Functions**:
+  - `formatTimeArabic(time)`: Converts 24h time to Arabic AM/PM format (e.g., "9:00 ص", "2:30 م")
+  - `generateTimeSlots()`: Generates 24 time slots from 9:00 to 21:00 in 30-min intervals
+
+- Lint passes with zero errors
+- Dev server compiles without issues
+- No runtime errors
+
+Stage Summary:
+- PDF invoice generation fully functional with both print-to-PDF and download-as-HTML approaches
+- Reusable InvoiceTemplate component for consistent receipt rendering
+- Receipt dialog enhanced with PDF download, print, and share buttons
+- Appointment dialog transformed into intuitive 2-step wizard
+- Visual time slots grid with availability indicators
+- Service preview card with duration and pricing
+- Selection summary preview between steps
+- All existing CRUD functionality preserved
+- Full RTL Arabic layout with dark mode support
+- Zero lint errors, zero runtime errors
+
+---
+
+## Project Status: PHASE 9 COMPLETE - Real-time Notifications, Online Booking, PDF Invoices
 
 ### Overview
 A comprehensive web-based Dental Clinic Management System (DCMS) built with Next.js 16, TypeScript, Tailwind CSS 4, shadcn/ui, and Prisma (SQLite). Arabic RTL, role-based access control, multi-clinic management, dental tooth chart, global search, and comprehensive UI enhancements.
@@ -1432,3 +1592,83 @@ Stage Summary:
 6. **Performance optimization** — lazy loading for heavy pages
 7. **Advanced appointment calendar** — drag-and-drop, time slots
 8. **Multi-language support** — English/Arabic toggle
+
+---
+Task ID: cron-qa-7
+Agent: QA & Development Agent (Round 7)
+Task: QA testing, WebSocket notifications, online booking, PDF invoices, appointment wizard
+
+Work Log:
+- QA tested all pages via agent-browser: login, dashboard, patients, appointments, finance, notifications, settings
+- Tested login page with booking link
+- Tested booking page flow: clinic selection, working hours display
+- Fixed booking page working hours display bug: [object Object] → "09:00 - 17:00" format
+- Started notification WebSocket mini-service on port 3003
+- Verified booking API GET returns clinics with services
+- Verified booking API POST creates appointments with patient auto-creation
+- No browser errors or console errors found
+- All pages functional and rendering correctly
+
+### New Features Completed
+1. **Real-time WebSocket Notifications** — Socket.io mini-service on port 3003 with clinic rooms, broadcast endpoint, auto-reconnect client hook
+2. **Online Booking Page** — 3-step wizard (clinic → service+time → patient info), accessible without auth, linked from login page and sidebar
+3. **Booking API** — GET /api/booking (public, returns clinics+services), POST /api/booking (creates appointment, auto-creates patient)
+4. **PDF Invoice Generation** — Invoice template component, PDF download/print/share buttons in receipt dialog, hidden iframe print approach
+5. **Enhanced Appointment Dialog** — 2-step wizard with step indicator, searchable patient dropdown, service preview card, visual time slots grid (9AM-9PM, 30min intervals), booked slots shown as disabled
+6. **Time Slots Grid** — Visual appointment time slot selection with availability checking from API
+
+### Bug Fixes
+1. **Booking page working hours** — Fixed [object Object] display, now shows "09:00 - 17:00" format
+2. **Finance hooks rules** — Fixed React hooks rules-of-hooks error by moving all hooks before early return
+
+Stage Summary:
+- All 16+ modules functional with enhanced UI
+- Real-time notification system via Socket.io
+- Public online booking page accessible without authentication
+- PDF invoice generation with download/print/share
+- Enhanced appointment dialog with wizard and time slots
+- Booking API for public appointment creation
+- Zero lint errors, zero runtime errors
+- Full RTL Arabic with dark mode support
+
+---
+
+## Phase 9: Real-time Notifications, Online Booking, PDF Invoices ✅
+
+### New Features
+| Feature | Description |
+|---------|-------------|
+| **WebSocket Notifications** | Socket.io mini-service (port 3003), clinic rooms, broadcast, auto-reconnect client hook |
+| **Online Booking** | 3-step wizard (clinic → service+time → patient), accessible without auth |
+| **Booking API** | GET /api/booking (public clinics+services), POST /api/booking (create appointment+patient) |
+| **PDF Invoice** | Invoice template component, download/print/share buttons in receipt dialog |
+| **Appointment Wizard** | 2-step dialog with step indicator, searchable patient, service preview, time slots grid |
+| **Time Slots Grid** | Visual 24-slot grid (9AM-9PM, 30min), availability checking, booked slots disabled |
+
+### Bug Fixes
+| Fix | Description |
+|-----|-------------|
+| **Booking working hours** | Changed [object Object] to "09:00 - 17:00" format |
+| **Finance hooks order** | Fixed React rules-of-hooks by moving hooks before early return |
+
+### Current Assessment
+- ✅ All 16+ modules functional with enhanced UI
+- ✅ Real-time WebSocket notification system
+- ✅ Public online booking page
+- ✅ PDF invoice generation
+- ✅ Enhanced appointment dialog with time slots
+- ✅ Auth persistence via zustand persist
+- ✅ Global search (Ctrl+K) functional
+- ✅ Dark mode toggle works
+- ✅ RTL Arabic layout throughout
+- ✅ Lint passes with zero errors
+- ✅ No runtime errors
+
+### Priority Recommendations for Next Phase
+1. **WhatsApp integration** for appointment reminders
+2. **Subscription plans** management for SUPER_ADMIN
+3. **Performance optimization** — lazy loading for heavy pages, code splitting
+4. **Multi-language support** — English/Arabic toggle
+5. **Advanced search** — filters and sorting on all table views
+6. **Data backup** — export/import database functionality
+7. **SMS notifications** — integrate SMS provider for appointment reminders

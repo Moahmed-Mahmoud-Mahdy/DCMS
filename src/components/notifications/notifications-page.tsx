@@ -25,6 +25,7 @@ import {
   X,
 } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
+import { useNotificationSocket } from '@/hooks/use-notification-socket'
 
 // ── Time-ago formatter (Arabic) ──────────────────────────────────────
 function timeAgo(dateStr: string): string {
@@ -113,6 +114,9 @@ export function NotificationsPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [hasNewNotif, setHasNewNotif] = useState(false)
   const [prevCount, setPrevCount] = useState(0)
+
+  // ── WebSocket for real-time notifications ────────────────────────
+  useNotificationSocket()
 
   // ── Query with polling (every 30s) ────────────────────────────────
   const { data: notifications, isLoading } = useQuery({

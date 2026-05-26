@@ -2,12 +2,13 @@
 
 import { useState } from 'react'
 import { useLogin } from '@/hooks/use-auth'
+import { useNavigationStore } from '@/stores/navigation-store'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Stethoscope, Mail, Lock, Loader2, AlertCircle, ChevronDown, ChevronUp, Heart, CalendarDays, SmilePlus, BarChart3, Shield } from 'lucide-react'
+import { Stethoscope, Mail, Lock, Loader2, AlertCircle, ChevronDown, ChevronUp, Heart, CalendarDays, SmilePlus, BarChart3, Shield, CalendarPlus } from 'lucide-react'
 
 const features = [
   {
@@ -239,6 +240,19 @@ export function LoginForm() {
                   )}
                 </Button>
               </form>
+
+              {/* Online booking link */}
+              <div className="mt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full gap-2 border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
+                  onClick={() => useNavigationStore.getState().navigate('booking')}
+                >
+                  <CalendarPlus className="w-4 h-4" />
+                  حجز موعد أونلاين
+                </Button>
+              </div>
 
               {/* Demo credentials - collapsible */}
               <div className="mt-6">

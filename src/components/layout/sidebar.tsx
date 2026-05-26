@@ -30,6 +30,7 @@ import {
   Moon,
   Sun,
   Search,
+  CalendarPlus,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -57,6 +58,7 @@ const navGroups: NavGroup[] = [
     items: [
       { label: 'لوحة التحكم', page: 'dashboard', icon: LayoutDashboard },
       { label: 'الإشعارات', page: 'notifications', icon: Bell },
+      { label: 'حجز أونلاين', page: 'booking', icon: CalendarPlus },
     ],
   },
   {

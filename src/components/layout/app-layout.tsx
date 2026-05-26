@@ -24,6 +24,7 @@ import { PayrollPage } from '@/components/payroll/payroll-page'
 import { ChangePasswordForm } from '@/components/auth/change-password-form'
 import { DoctorsPage } from '@/components/admin/doctors-page'
 import { UsersPage } from '@/components/admin/users-page'
+import { BookingPage } from '@/components/booking/booking-page'
 
 export function AppLayout() {
   const currentPage = useNavigationStore((s) => s.currentPage)
@@ -73,9 +74,16 @@ export function AppLayout() {
         return <DoctorsPage />
       case 'users':
         return <UsersPage />
+      case 'booking':
+        return <BookingPage />
       default:
         return <DashboardPage />
     }
+  }
+
+  // Booking page renders full-screen without sidebar/header/footer
+  if (currentPage === 'booking') {
+    return <BookingPage />
   }
 
   return (
