@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
     if (authUser.role === 'SUPER_ADMIN') {
       clinics = await db.clinic.findMany({
         include: {
-          _count: { select: { patients: true, employees: true } },
+          _count: { select: { patients: true, employees: true, services: true, appointments: true } },
           doctor: { include: { user: { select: { name: true } } } },
         },
         orderBy: { createdAt: 'desc' },
@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
       clinics = await db.clinic.findMany({
         where: { doctor: { userId: authUser.userId } },
         include: {
-          _count: { select: { patients: true, employees: true } },
+          _count: { select: { patients: true, employees: true, services: true, appointments: true } },
         },
         orderBy: { createdAt: 'desc' },
       })
@@ -32,7 +32,7 @@ export async function GET(request: NextRequest) {
       clinics = await db.clinic.findMany({
         where: { id: authUser.clinicId },
         include: {
-          _count: { select: { patients: true, employees: true } },
+          _count: { select: { patients: true, employees: true, services: true, appointments: true } },
         },
       })
     }

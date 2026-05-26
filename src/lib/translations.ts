@@ -204,6 +204,51 @@ export const translations: Record<string, Record<string, string>> = {
     'login.feature.permissionsSystem': 'نظام الصلاحيات',
     'login.feature.permissionsSystemDesc': 'تحكم كامل بصلاحيات المستخدمين والأدوار المخصصة',
 
+    // ── Patients Page ─────────────────────────────────────────────
+    'patients.totalPatients': 'إجمالي المرضى',
+    'patients.newThisMonth': 'جديد هذا الشهر',
+    'patients.active': 'نشط',
+    'patients.archived': 'مؤرشف',
+    'patients.addPatient': 'إضافة مريض',
+    'patients.searchPlaceholder': 'بحث بالاسم أو الهاتف...',
+    'patients.noPatients': 'لا يوجد مرضى',
+    'patients.gridView': 'بطاقات',
+    'patients.tableView': 'جدول',
+
+    // ── Appointments Page ──────────────────────────────────────────
+    'appointments.todayCount': 'مواعيد اليوم',
+    'appointments.pending': 'قيد الانتظار',
+    'appointments.completed': 'مكتملة',
+    'appointments.cancelled': 'ملغية',
+    'appointments.bookAppointment': 'حجز موعد',
+    'appointments.table': 'جدول',
+    'appointments.calendar': 'تقويم',
+
+    // ── Finance Page ───────────────────────────────────────────────
+    'finance.totalRevenue': 'إجمالي الإيرادات',
+    'finance.totalExpenses': 'إجمالي المصروفات',
+    'finance.netProfit': 'صافي الربح',
+    'finance.paymentsCount': 'عدد المدفوعات',
+    'finance.addPayment': 'إضافة دفعة',
+    'finance.addExpense': 'إضافة مصروف',
+    'finance.closeCashbox': 'إقفال الخزنة',
+
+    // ── Inventory Page ─────────────────────────────────────────────
+    'inventory.totalItems': 'إجمالي الأصناف',
+    'inventory.lowStock': 'مخزون منخفض',
+    'inventory.totalValue': 'إجمالي القيمة',
+    'inventory.outOfStock': 'نفذ المخزون',
+    'inventory.addItem': 'إضافة صنف',
+
+    // ── Settings Page ──────────────────────────────────────────────
+    'settings.backupRestore': 'النسخ الاحتياطي والاستعادة',
+    'settings.exportBackup': 'تصدير النسخة الاحتياطية',
+    'settings.restoreBackup': 'استعادة من نسخة احتياطية',
+    'settings.databaseInfo': 'قاعدة البيانات',
+    'settings.securityPrivacy': 'الأمان والخصوصية',
+    'settings.dataStatistics': 'إحصائيات البيانات',
+    'settings.language': 'اللغة',
+
     // ── Footer / Branding ───────────────────────────────────────────
     'brand.name': 'نظام إدارة عيادات الأسنان',
     'brand.copyright': '© 2025 DCMS - نظام إدارة عيادات الأسنان',
@@ -413,6 +458,51 @@ export const translations: Record<string, Record<string, string>> = {
     'login.feature.financialReportsDesc': 'Detailed reports on revenue, expenses, and profits',
     'login.feature.permissionsSystem': 'Permissions System',
     'login.feature.permissionsSystemDesc': 'Full control over user permissions and custom roles',
+
+    // ── Patients Page ─────────────────────────────────────────────
+    'patients.totalPatients': 'Total Patients',
+    'patients.newThisMonth': 'New This Month',
+    'patients.active': 'Active',
+    'patients.archived': 'Archived',
+    'patients.addPatient': 'Add Patient',
+    'patients.searchPlaceholder': 'Search by name or phone...',
+    'patients.noPatients': 'No patients',
+    'patients.gridView': 'Cards',
+    'patients.tableView': 'Table',
+
+    // ── Appointments Page ──────────────────────────────────────────
+    'appointments.todayCount': "Today's Appointments",
+    'appointments.pending': 'Pending',
+    'appointments.completed': 'Completed',
+    'appointments.cancelled': 'Cancelled',
+    'appointments.bookAppointment': 'Book Appointment',
+    'appointments.table': 'Table',
+    'appointments.calendar': 'Calendar',
+
+    // ── Finance Page ───────────────────────────────────────────────
+    'finance.totalRevenue': 'Total Revenue',
+    'finance.totalExpenses': 'Total Expenses',
+    'finance.netProfit': 'Net Profit',
+    'finance.paymentsCount': 'Payments Count',
+    'finance.addPayment': 'Add Payment',
+    'finance.addExpense': 'Add Expense',
+    'finance.closeCashbox': 'Close Cashbox',
+
+    // ── Inventory Page ─────────────────────────────────────────────
+    'inventory.totalItems': 'Total Items',
+    'inventory.lowStock': 'Low Stock',
+    'inventory.totalValue': 'Total Value',
+    'inventory.outOfStock': 'Out of Stock',
+    'inventory.addItem': 'Add Item',
+
+    // ── Settings Page ──────────────────────────────────────────────
+    'settings.backupRestore': 'Backup & Restore',
+    'settings.exportBackup': 'Export Backup',
+    'settings.restoreBackup': 'Restore from Backup',
+    'settings.databaseInfo': 'Database',
+    'settings.securityPrivacy': 'Security & Privacy',
+    'settings.dataStatistics': 'Data Statistics',
+    'settings.language': 'Language',
 
     // ── Footer / Branding ───────────────────────────────────────────
     'brand.name': 'Dental Clinic Management System',

@@ -69,6 +69,9 @@ import {
   ArrowLeft,
   Search,
   DollarSign,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
 } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
 import { ExportButton } from '@/components/ui/export-button'
@@ -138,6 +141,7 @@ export function AppointmentsPage() {
   const [dateFilter, setDateFilter] = useState<Date | undefined>(new Date())
   const [view, setView] = useState<'table' | 'calendar'>('table')
   const [calendarMonth, setCalendarMonth] = useState(new Date())
+  const [sortConfig, setSortConfig] = useState<{ key: string; direction: 'asc' | 'desc' } | null>(null)
 
   // For calendar view, we fetch all appointments for the month
   const { data: monthData } = useQuery({
@@ -252,8 +256,50 @@ export function AppointmentsPage() {
     },
   })
 
-  const appointments = data || []
+  const rawAppointments = data || []
   const todayAppointments = todayData || []
+
+  // Apply sorting to table view appointments
+  const appointments = useMemo(() => {
+    if (!sortConfig) return rawAppointments
+    const sorted = [...rawAppointments].sort((a: any, b: any) => {
+      let valA: any
+      let valB: any
+      switch (sortConfig.key) {
+        case 'patientName':
+          valA = (a.patient?.name || a.patientName || '').toLowerCase()
+          valB = (b.patient?.name || b.patientName || '').toLowerCase()
+          break
+        case 'date':
+          valA = a.date ? new Date(a.date).getTime() : 0
+          valB = b.date ? new Date(b.date).getTime() : 0
+          break
+        case 'startTime':
+          valA = a.startTime || ''
+          valB = b.startTime || ''
+          break
+        case 'status':
+          valA = a.status || ''
+          valB = b.status || ''
+          break
+        default:
+          return 0
+      }
+      if (valA < valB) return sortConfig.direction === 'asc' ? -1 : 1
+      if (valA > valB) return sortConfig.direction === 'asc' ? 1 : -1
+      return 0
+    })
+    return sorted
+  }, [rawAppointments, sortConfig])
+
+  const handleSort = (key: string) => {
+    setSortConfig((prev) => {
+      if (prev?.key === key) {
+        return prev.direction === 'asc' ? { key, direction: 'desc' } : null
+      }
+      return { key, direction: 'asc' }
+    })
+  }
 
   // Compute statistics
   const stats = useMemo(() => {
@@ -464,12 +510,60 @@ export function AppointmentsPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>المريض</TableHead>
+                  <TableHead
+                    className="cursor-pointer select-none hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-colors"
+                    onClick={() => handleSort('patientName')}
+                  >
+                    <span className={`inline-flex items-center gap-1 ${sortConfig?.key === 'patientName' ? 'text-emerald-600 dark:text-emerald-400' : ''}`}>
+                      المريض
+                      {sortConfig?.key === 'patientName' ? (
+                        sortConfig.direction === 'asc' ? <ArrowUp className="w-3.5 h-3.5" /> : <ArrowDown className="w-3.5 h-3.5" />
+                      ) : (
+                        <ArrowUpDown className="w-3.5 h-3.5 opacity-40" />
+                      )}
+                    </span>
+                  </TableHead>
                   <TableHead>الخدمة</TableHead>
                   <TableHead className="hidden md:table-cell">الطبيب</TableHead>
-                  <TableHead>التاريخ</TableHead>
-                  <TableHead>الوقت</TableHead>
-                  <TableHead>الحالة</TableHead>
+                  <TableHead
+                    className="cursor-pointer select-none hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-colors"
+                    onClick={() => handleSort('date')}
+                  >
+                    <span className={`inline-flex items-center gap-1 ${sortConfig?.key === 'date' ? 'text-emerald-600 dark:text-emerald-400' : ''}`}>
+                      التاريخ
+                      {sortConfig?.key === 'date' ? (
+                        sortConfig.direction === 'asc' ? <ArrowUp className="w-3.5 h-3.5" /> : <ArrowDown className="w-3.5 h-3.5" />
+                      ) : (
+                        <ArrowUpDown className="w-3.5 h-3.5 opacity-40" />
+                      )}
+                    </span>
+                  </TableHead>
+                  <TableHead
+                    className="cursor-pointer select-none hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-colors"
+                    onClick={() => handleSort('startTime')}
+                  >
+                    <span className={`inline-flex items-center gap-1 ${sortConfig?.key === 'startTime' ? 'text-emerald-600 dark:text-emerald-400' : ''}`}>
+                      الوقت
+                      {sortConfig?.key === 'startTime' ? (
+                        sortConfig.direction === 'asc' ? <ArrowUp className="w-3.5 h-3.5" /> : <ArrowDown className="w-3.5 h-3.5" />
+                      ) : (
+                        <ArrowUpDown className="w-3.5 h-3.5 opacity-40" />
+                      )}
+                    </span>
+                  </TableHead>
+                  <TableHead
+                    className="cursor-pointer select-none hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-colors"
+                    onClick={() => handleSort('status')}
+                  >
+                    <span className={`inline-flex items-center gap-1 ${sortConfig?.key === 'status' ? 'text-emerald-600 dark:text-emerald-400' : ''}`}>
+                      الحالة
+                      {sortConfig?.key === 'status' ? (
+                        sortConfig.direction === 'asc' ? <ArrowUp className="w-3.5 h-3.5" /> : <ArrowDown className="w-3.5 h-3.5" />
+                      ) : (
+                        <ArrowUpDown className="w-3.5 h-3.5 opacity-40" />
+                      )}
+                    </span>
+                  </TableHead>
                   <TableHead>إجراءات</TableHead>
                 </TableRow>
               </TableHeader>

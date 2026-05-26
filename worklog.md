@@ -2026,3 +2026,341 @@ Stage Summary:
 5. **Advanced search** — filters and sorting on all table views
 6. **Data visualization** — more interactive dashboard widgets
 7. **Drag-and-drop calendar** for appointment scheduling
+
+---
+Task ID: 11-a
+Agent: i18n & Sortable Tables Agent
+Task: Extend i18n Translations + Add Advanced Table Sorting
+
+Work Log:
+
+### Part 1: Extend Translations
+
+- **Updated `src/lib/translations.ts`** with new translation keys for both `ar` and `en` sections:
+  - **Patients Page** (9 keys): `patients.totalPatients`, `patients.newThisMonth`, `patients.active`, `patients.archived`, `patients.addPatient`, `patients.searchPlaceholder`, `patients.noPatients`, `patients.gridView`, `patients.tableView`
+  - **Appointments Page** (7 keys): `appointments.todayCount`, `appointments.pending`, `appointments.completed`, `appointments.cancelled`, `appointments.bookAppointment`, `appointments.table`, `appointments.calendar`
+  - **Finance Page** (7 keys): `finance.totalRevenue`, `finance.totalExpenses`, `finance.netProfit`, `finance.paymentsCount`, `finance.addPayment`, `finance.addExpense`, `finance.closeCashbox`
+  - **Inventory Page** (5 keys): `inventory.totalItems`, `inventory.lowStock`, `inventory.totalValue`, `inventory.outOfStock`, `inventory.addItem`
+  - **Settings Page** (7 keys): `settings.backupRestore`, `settings.exportBackup`, `settings.restoreBackup`, `settings.databaseInfo`, `settings.securityPrivacy`, `settings.dataStatistics`, `settings.language`
+  - Total: 35 new translation keys added across both languages
+
+### Part 2: Sortable Columns on Patients Page
+
+- **Modified `src/components/patients/patients-page.tsx`**:
+  - Added `ArrowUpDown`, `ArrowUp`, `ArrowDown` icon imports from lucide-react
+  - Added `sortConfig` state: `{ key: string; direction: 'asc' | 'desc' } | null`
+  - Added `handleSort` function that toggles direction on same column (asc → desc → null)
+  - Renamed `patients` to `rawPatients` and created `patients` as a `useMemo` that applies sorting
+  - Sortable columns: **الاسم** (name), **الهاتف** (phone), **آخر زيارة** (createdAt)
+  - Sort indicators: ArrowUpDown for unsorted, ArrowUp for asc, ArrowDown for desc
+  - Sorted column headers styled with `text-emerald-600 dark:text-emerald-400`
+  - Clickable headers with `cursor-pointer`, `select-none`, hover background effect
+  - Sorting resets pagination to page 1
+
+### Part 3: Sortable Columns on Appointments Page
+
+- **Modified `src/components/appointments/appointments-page.tsx`**:
+  - Added `ArrowUpDown`, `ArrowUp`, `ArrowDown` icon imports from lucide-react
+  - Added `sortConfig` state: `{ key: string; direction: 'asc' | 'desc' } | null`
+  - Added `handleSort` function (same toggle pattern)
+  - Renamed `appointments` to `rawAppointments` and created `appointments` as a `useMemo` that applies sorting
+  - Sortable columns: **المريض** (patientName), **التاريخ** (date), **الوقت** (startTime), **الحالة** (status)
+  - Same sort indicator icons and emerald color styling as patients page
+  - Sort only applied to table view (calendar view uses `monthData` independently)
+
+### Verification
+- Lint: zero errors ✅
+- Dev server: running without issues ✅
+- All existing functionality preserved ✅
+
+Stage Summary:
+- 35 new i18n translation keys added (Arabic + English) for patients, appointments, finance, inventory, and settings pages
+- Patients table now supports sorting by name, phone, and last visit date
+- Appointments table now supports sorting by patient name, date, time, and status
+- Sort indicators with emerald color styling for active sort column
+- Three-state sort toggle: asc → desc → unsorted
+- Zero lint errors, no runtime errors
+
+---
+Task ID: 11-b
+Agent: Patient Detail & Dashboard Enhancement Agent
+Task: Enhance Patient Detail Page + Dashboard Improvements
+
+Work Log:
+
+### Part 1: Enhanced Patient Detail Page
+
+- **Modified `src/components/patients/patient-detail-page.tsx`**:
+
+  1. **Quick Action Buttons Bar** (below header):
+     - "حجز موعد" button with CalendarPlus icon → navigates to appointments
+     - "إضافة دفعة" button with CreditCard icon → navigates to payments
+     - "طباعة بطاقة" button with Printer icon → opens printable patient card in new window
+     - "تعديل البيانات" button with Pencil icon → navigates to patients page
+     - All outlined buttons with emerald theme, responsive flex-wrap layout
+     - Dark mode support with emerald border/text variants
+
+  2. **Patient Summary Stats Row** (4 mini stat cards above tabs):
+     - إجمالي المواعيد: count with CalendarDays icon, emerald left border
+     - العلاجات المكتملة: count with CheckCircle icon, green left border
+     - إجمالي المدفوعات: amount with DollarSign icon, teal left border
+     - المتبقي: amount with AlertTriangle icon, red left border (if > 0), emerald if 0
+     - Each card has colored border-r-4 accent, icon in themed background circle
+     - Computed from existing data arrays (appointments, treatments, payments)
+
+  3. **Enhanced Timeline Tab**:
+     - Timeline items grouped by date using `groupedTimeline` useMemo
+     - Date headers between groups with CalendarDays icon and activity count
+     - "اليوم" / "أمس" / Arabic date labels for groups
+     - Connecting dashed line (border-r-2 border-dashed) between items in same group
+     - Staggered fadeInUp animation with inline style delays per group/item index
+     - Time display using 12h Arabic format (ص/م) via `formatTimeArabic()` helper
+     - Moved hooks (useCallback, useMemo) before early returns for React hooks rules compliance
+
+  4. **Print Patient Card**:
+     - `handlePrintCard` callback opens new window with professional HTML card
+     - Card includes: clinic name (gradient header), patient name, phone, ID (8-char), gender, registration date
+     - Styled with Tajawal font, emerald gradient header, dashed row separators
+     - Auto-triggers `window.print()` on load via script tag
+     - `@media print` CSS for clean printing
+
+  5. **Code Quality Fixes**:
+     - Added `useCallback` and `navigate` to imports
+     - Added `CalendarPlus`, `Printer`, `CheckCircle` to lucide-react imports
+     - Moved `handlePrintCard` (useCallback), `groupedTimeline` (useMemo), and computed stats before early returns to fix React hooks/rules-of-hooks errors
+     - Added `navigate` from useNavigationStore
+
+### Part 2: Dashboard Patient Quick-Actions Widget
+
+- **Modified `src/components/dashboard/dashboard-page.tsx`**:
+
+  1. **Recent Patients Widget** (both Super Admin and Doctor/Employee views):
+     - Shows last 5 recently added patients fetched from `/api/patients?clinicId={currentClinicId}&limit=5`
+     - Each row: avatar circle (first letter), name, phone with Phone icon, registration date
+     - "عرض الكل" link at bottom to navigate to patients page
+     - Card with shadow and emerald right border accent (border-r-4 border-r-emerald-500)
+     - Click on patient row navigates to patient-detail page with id param
+     - Empty state with Users icon when no patients found
+
+  2. **Dashboard Stats Enhancement** (Super Admin view):
+     - Changed stat cards grid from 4 columns to 3 columns (2 rows × 3 = 6 total)
+     - Added إيرادات اليوم (Today's Revenue) card with DollarSign icon, green gradient
+     - Added مصروفات اليوم (Today's Expenses) card with TrendingDown icon, red gradient
+     - Uses existing `stats.revenueToday` and `stats.expensesToday` data
+     - Total: 6 stat cards (totalDoctors, totalClinics, todayAppointments, totalPatients, revenueToday, expensesToday)
+
+  3. **Quick Appointment Status Change** (Doctor view):
+     - Added `QuickStatusButton` component at bottom of file
+     - Three small action buttons on each PENDING/CONFIRMED appointment card:
+       - "تأكيد" (Confirm) → sets status to CONFIRMED, blue theme
+       - "إكمال" (Complete) → sets status to COMPLETED, emerald theme
+       - "إلغاء" (Cancel) → sets status to CANCELLED, red theme
+     - Each button calls PUT `/api/appointments/[id]` with new status
+     - Uses `useMutation` from TanStack Query with `useQueryClient` for cache invalidation
+     - Invalidates: dashboard-today-appointments, dashboard-appointment-status, dashboard-stats
+     - Shows toast on success/failure using `sonner`
+     - Only shown for PENDING/CONFIRMED appointments
+     - `stopPropagation` on click to prevent card navigation
+     - Disabled state while mutation is pending
+
+  4. **Additional Imports**:
+     - Added `useMutation, useQueryClient` from @tanstack/react-query
+     - Added `Phone, CheckCircle, X` from lucide-react
+     - Added `toast` from sonner
+
+### Verification
+- Lint: zero errors ✅
+- Dev server: running without issues ✅
+- All existing functionality preserved ✅
+- React hooks rules-of-hooks compliance verified ✅
+
+Stage Summary:
+- Patient detail page enhanced with quick actions bar, summary stats, grouped timeline, print card
+- Dashboard enhanced with recent patients widget, 6 stat cards for super admin, quick appointment status change
+- All text in Arabic with RTL layout
+- Emerald/teal color theme maintained throughout
+- Zero lint errors, no runtime errors
+
+---
+Task ID: 11-c
+Agent: Finance/Clinics/Patient Card Enhancement Agent
+Task: Enhanced Finance Page Monthly Comparison + Enhanced Clinics Page + Print Patient Card Component
+
+Work Log:
+
+### Part 1: Enhanced Finance Page - Monthly Comparison & Payment Charts
+
+- **Monthly Revenue vs Expenses Comparison Chart** (`src/components/finance/finance-page.tsx`):
+  - Renamed the existing monthly BarChart card from "الإيرادات الشهرية" to "مقارنة شهرية" (Monthly Comparison) with BarChart3 icon
+  - Chart already displays last 6 months with Arabic month names (يناير, فبراير, مارس...) from `/api/finance/stats`
+  - Two bars per month: revenue (emerald #10b981) and expenses (red #f87171)
+  - RTL-aware tooltip with formatted currency values
+
+- **Payment Method Distribution Donut Chart** (`src/components/finance/finance-page.tsx`):
+  - Added Recharts PieChart with Pie component (innerRadius=45, outerRadius=65) creating a donut chart
+  - Three segments: Cash (نقدي) = emerald, Card (بطاقة) = blue, Transfer (تحويل) = amber
+  - Filters out zero-value segments for clean display
+  - Added Cell component for individual segment coloring
+  - Donut chart displayed above the existing progress bars
+  - Progress bars made more compact (h-1.5 instead of h-2, smaller icons/badges)
+  - Tooltip shows operation count and total amount per method
+  - Added PieChart, Pie, Cell imports from recharts
+
+- **Enhanced Quick Payment Dialog** (`src/components/finance/finance-page.tsx`):
+  - Complete rewrite of PaymentFormDialog with modern, feature-rich design
+  - **Patient Search**: Search input with Search icon filters patients by name/phone using useMemo
+  - **Patient Select Dropdown**: Shows avatar + name + phone for each patient
+  - **Patient Preview Card**: Emerald-bordered card showing selected patient's avatar, name, and phone
+  - **Service Selection**: Dropdown showing service name + price for each option
+  - **Service Preview Card**: Gradient card with Stethoscope icon, service name, duration (Clock icon), and price
+  - **Amount Auto-fill**: Selecting a service auto-fills the amount from service price
+  - **Payment Method with Icons**: 3-button grid with Banknote/CardIcon/ArrowRightLeft icons
+    - Each button shows colored icon + label, active state with colored border and ring
+    - Emerald for cash, blue for card, amber for transfer
+  - **Remaining Display**: Orange-highlighted row showing remaining amount (amount - paid)
+  - **Form Reset**: Proper form reset on dialog close
+  - **Validation**: Submit button disabled until patient is selected
+  - Added imports: useMemo, Search, Stethoscope, User from lucide-react
+  - Added services query fetch from `/api/services?clinicId={currentClinicId}`
+
+### Part 2: Enhanced Clinics Page - Performance Metrics & Status Indicators
+
+- **Clinic Performance Metrics** (`src/components/clinics/clinics-page.tsx`):
+  - Added 3 badge/pill metrics under each clinic name:
+    - Patient count with Users icon (emerald badge)
+    - Service count with Stethoscope icon (teal badge)
+    - Today's appointments count with CalendarDays icon (cyan badge, shown for current clinic)
+  - Added `allServices` and `todayAppointments` queries using TanStack Query
+  - Updated `/api/clinics` route to include `_count: { select: { patients, employees, services, appointments } }` for all role types
+
+- **Clinic Status Indicator** (`src/components/clinics/clinics-page.tsx`):
+  - Active clinic: green dot with `animate-pulse` + "مفتوح" (Open) text in emerald background pill
+  - Inactive clinic: gray dot (no animation) + "مغلق" (Closed) text in gray background pill
+  - Replaced the old status Badge with the new status indicator in top-right corner of each card
+
+- **Quick Action Buttons** (`src/components/clinics/clinics-page.tsx`):
+  - "تحديد" (Select) button - kept with Stethoscope icon, shows "الحالية" when selected
+  - "تعديل" (Edit) button - redesigned with Pencil icon, emerald hover color
+  - Archive/Activate button - kept at far end with flex-1 spacer
+  - Removed the old "عرض" (View) button to declutter
+  - Added Pencil import from lucide-react
+  - Added `flex-1` spacer between action buttons and archive button
+
+- **Clinic Working Hours Badge** (`src/components/clinics/clinics-page.tsx`):
+  - Shows today's specific working hours prominently: "ساعات العمل اليوم: 09:00 - 17:00"
+  - Emerald background pill with Clock icon and emerald border
+  - Updated `formatWorkingHoursObj` to detect current day of week and show today's hours
+  - Falls back to full range display if today's hours not found
+
+### Part 3: Patient Card Print Component
+
+- **Created Patient Card Print Component** (`src/components/patients/patient-card-print.tsx`):
+  - Standalone component for printing patient identification cards
+  - Props: patient data (id, name, phone, email, dateOfBirth, gender, createdAt), clinic data (name, nameEn, phone, address), optional onPrint callback
+  - **Card Layout**:
+    - Gradient emerald header with clinic name (Building2 icon) and English name
+    - Large, bold patient name centered
+    - Info rows with dashed borders:
+      - Patient ID with Hash icon in emerald circle
+      - Phone number with Phone icon in emerald circle
+      - Registration date with Calendar icon in emerald circle
+    - QR code placeholder: dashed border square with QrCode icon and "QR" text
+    - Gray footer with clinic name
+  - **Print Functionality**:
+    - Default print: Opens new window with full HTML template (Tajawal font, RTL, print styles)
+    - Auto-triggers `window.print()` on load, then closes window
+    - @media print CSS: hides everything except the card element
+    - Custom `onPrint` callback prop for integration
+  - **Print Button**: Emerald button with printer SVG icon and "طباعة البطاقة" label
+  - **Professional styling**: 340px wide, rounded corners, shadow, clean design
+  - Full dark mode support with appropriate color variants
+  - All text in Arabic, RTL layout
+
+### Testing Results
+- Lint: zero errors ✅
+- Dev server: compiles successfully ✅
+- No runtime errors ✅
+- All existing functionality preserved ✅
+
+Stage Summary:
+- Finance page: Monthly comparison chart renamed, donut pie chart added for payment methods, enhanced payment form dialog with patient search, service selection, payment method icons, amount auto-fill
+- Clinics page: Performance metrics badges (patients, services, today's appointments), animated status indicators (open/closed), working hours badge for today, enhanced quick action buttons with Pencil icon
+- Patient card print: Standalone printable card component with clinic branding, patient info, QR placeholder, and @media print CSS
+- Clinics API enhanced with services and appointments count in _count
+- All existing CRUD functionality preserved across all pages
+- Zero lint errors, zero runtime errors
+
+---
+
+## Phase 11: i18n Extensions, Table Sorting, Patient Detail & Dashboard Enhancements ✅
+
+### New Features
+| Feature | Description |
+|---------|-------------|
+| **35 New Translation Keys** | Patients, Appointments, Finance, Inventory, Settings page translations (AR/EN) |
+| **Sortable Columns (Patients)** | Click to sort by Name, Phone, Last Visit with 3-state toggle (asc/desc/none) and sort indicators |
+| **Sortable Columns (Appointments)** | Click to sort by Patient, Date, Time, Status with same pattern |
+| **Patient Quick Actions Bar** | 4 action buttons: Book Appointment, Add Payment, Print Card, Edit Info |
+| **Patient Summary Stats** | 4 mini stat cards with colored borders: appointments, treatments, payments, remaining |
+| **Enhanced Timeline** | Date-grouped items, "Today"/"Yesterday" labels, dashed connecting lines, staggered animations, 12h Arabic time |
+| **Print Patient Card** | Opens printable card with clinic header, patient info, QR placeholder, @media print CSS |
+| **Dashboard Recent Patients** | Widget showing last 5 patients with avatars, click to navigate |
+| **Dashboard 6 Stat Cards** | Added Today's Revenue and Today's Expenses cards (was 4, now 6) |
+| **Quick Appointment Status** | Confirm/Complete/Cancel buttons on today's appointments (Doctor view) |
+| **Monthly Comparison Chart** | 6-month revenue vs expenses bar chart with Arabic month names |
+| **Payment Method Donut** | Cash/Card/Transfer distribution donut chart in finance page |
+| **Enhanced Quick Payment** | Patient search, service selection with price preview, method icons, auto-fill amount |
+| **Clinic Performance Metrics** | Patient count, service count, today's appointments badges on clinic cards |
+| **Clinic Status Indicator** | Green pulsing dot + "مفتوح" for active, gray + "مغلق" for inactive |
+| **Clinic Working Hours** | Today's hours displayed in emerald pill with Clock icon |
+| **Patient Card Print Component** | Standalone printable component with gradient header and QR placeholder |
+
+### Files Created
+| File | Description |
+|------|-------------|
+| `src/components/patients/patient-card-print.tsx` | Professional printable patient card component |
+
+### Files Modified
+| File | Changes |
+|------|---------|
+| `src/lib/translations.ts` | 35 new translation keys for patients, appointments, finance, inventory, settings |
+| `src/components/patients/patients-page.tsx` | Sortable columns with 3-state toggle and sort indicators |
+| `src/components/appointments/appointments-page.tsx` | Sortable columns for table view |
+| `src/components/patients/patient-detail-page.tsx` | Quick actions bar, summary stats, enhanced timeline, print card |
+| `src/components/dashboard/dashboard-page.tsx` | 6 stat cards, recent patients widget, quick appointment status buttons |
+| `src/components/finance/finance-page.tsx` | Monthly comparison chart, payment method donut, enhanced quick payment |
+| `src/components/clinics/clinics-page.tsx` | Performance metrics, status indicator, working hours badge, action buttons |
+
+### QA Testing Results
+- ✅ Dashboard renders with 6 stat cards and recent patients widget
+- ✅ Login works for admin and doctor roles
+- ✅ Zero console errors
+- ✅ Zero lint errors
+- ✅ All APIs responding correctly
+- ✅ Finance stats API returns monthly revenue and method distribution
+- ✅ Patient card print component created
+- ✅ Sortable columns added to patients and appointments pages
+
+### Current Assessment
+- ✅ All 16+ modules functional with enhanced UI
+- ✅ Multi-language support (Arabic/English) with 185+ keys
+- ✅ Data backup/restore system operational
+- ✅ Sortable tables on patients and appointments
+- ✅ Enhanced dashboard with 6 stats + recent patients + quick actions
+- ✅ Enhanced patient detail with timeline grouping and print card
+- ✅ Enhanced finance with monthly comparison and method distribution
+- ✅ Enhanced clinics with performance metrics and status indicators
+- ✅ Real-time WebSocket notifications
+- ✅ Public online booking page
+- ✅ PDF invoice generation
+- ✅ Zero lint errors, zero runtime errors
+- ✅ Full RTL Arabic with dark mode support
+
+### Priority Recommendations for Next Phase
+1. **WhatsApp/SMS integration** for appointment reminders
+2. **Subscription plans** management for SUPER_ADMIN
+3. **Performance optimization** — lazy loading, code splitting
+4. **Apply i18n to remaining pages** — finance, inventory, clinics, services, employees, attendance, payroll
+5. **Drag-and-drop calendar** for appointment scheduling
+6. **Data export improvements** — PDF reports with actual PDF generation
+7. **Advanced search filters** — multi-field filters on all table views

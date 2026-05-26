@@ -25,7 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Plus, Building2, Phone, Mail, MapPin, Edit, Archive, ArchiveRestore, Eye, Users, Clock, CheckCircle, Archive as ArchiveIcon, Stethoscope } from 'lucide-react'
+import { Plus, Building2, Phone, Mail, MapPin, Edit, Archive, ArchiveRestore, Eye, Users, Clock, CheckCircle, Archive as ArchiveIcon, Stethoscope, CalendarDays, Pencil } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
 
 function StatCard({
@@ -74,6 +74,19 @@ function formatWorkingHoursObj(obj: Record<string, any>): string {
     saturday: 'السبت', sunday: 'الأحد', monday: 'الاثنين',
     tuesday: 'الثلاثاء', wednesday: 'الأربعاء', thursday: 'الخميس', friday: 'الجمعة',
   }
+  // Get today's day name in English
+  const todayIndex = new Date().getDay()
+  const dayKeys = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
+  const todayKey = dayKeys[todayIndex]
+
+  // Try to show today's specific hours
+  if (todayKey && obj[todayKey]) {
+    const todayHours = obj[todayKey]
+    const open = todayHours?.open || todayHours?.from || '09:00'
+    const close = todayHours?.close || todayHours?.to || '17:00'
+    return `${open} - ${close}`
+  }
+
   try {
     const days = Object.entries(obj)
     if (days.length === 0) return ''
@@ -106,6 +119,33 @@ export function ClinicsPage() {
       if (!res.ok) throw new Error('Failed to load clinics')
       return res.json()
     },
+  })
+
+  // Fetch services for each clinic to show count
+  const { data: allServices } = useQuery({
+    queryKey: ['clinics-services'],
+    queryFn: async () => {
+      const res = await fetch(`/api/services?clinicId=${currentClinicId || (clinics || [])[0]?.id}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) return []
+      return res.json() as Promise<any[]>
+    },
+    enabled: !!token && (clinics || []).length > 0,
+  })
+
+  // Fetch today's appointments for current clinic
+  const { data: todayAppointments } = useQuery({
+    queryKey: ['clinics-today-appointments'],
+    queryFn: async () => {
+      const today = new Date().toISOString().split('T')[0]
+      const res = await fetch(`/api/appointments?clinicId=${currentClinicId || (clinics || [])[0]?.id}&date=${today}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) return []
+      return res.json() as Promise<any[]>
+    },
+    enabled: !!token && (clinics || []).length > 0,
   })
 
   // Compute stats
@@ -323,19 +363,51 @@ export function ClinicsPage() {
                         )}
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Badge className="bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 gap-1">
-                        <Users className="w-3 h-3" />
-                        {clinic._count?.patients ?? clinic.patients?.length ?? 0}
-                      </Badge>
-                      <Badge
-                        variant={clinic.isActive ? 'default' : 'secondary'}
-                        className={clinic.isActive ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400' : ''}
-                      >
-                        {clinic.isActive ? 'نشطة' : 'مؤرشفة'}
-                      </Badge>
+                    {/* Status Indicator */}
+                    <div className="flex items-center gap-1.5">
+                      {clinic.isActive ? (
+                        <div className="flex items-center gap-1 px-2 py-1 rounded-full bg-emerald-50 dark:bg-emerald-900/20">
+                          <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                          <span className="text-[10px] font-medium text-emerald-700 dark:text-emerald-400">مفتوح</span>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-1 px-2 py-1 rounded-full bg-gray-100 dark:bg-gray-800">
+                          <div className="w-2 h-2 rounded-full bg-gray-400" />
+                          <span className="text-[10px] font-medium text-gray-500 dark:text-gray-400">مغلق</span>
+                        </div>
+                      )}
                     </div>
                   </div>
+
+                  {/* Performance Metrics Badges */}
+                  <div className="flex items-center gap-2 mb-3 flex-wrap">
+                    <Badge className="bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 gap-1 text-[10px] px-2 py-0.5">
+                      <Users className="w-3 h-3" />
+                      {clinic._count?.patients ?? clinic.patients?.length ?? 0} مريض
+                    </Badge>
+                    <Badge className="bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400 gap-1 text-[10px] px-2 py-0.5">
+                      <Stethoscope className="w-3 h-3" />
+                      {clinic._count?.services ?? 0} خدمة
+                    </Badge>
+                    {(clinic.id === currentClinicId || (!currentClinicId && (clinics || []).indexOf(clinic) === 0)) && (
+                      <Badge className="bg-cyan-50 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-400 gap-1 text-[10px] px-2 py-0.5">
+                        <CalendarDays className="w-3 h-3" />
+                        {(todayAppointments || []).length} مواعيد اليوم
+                      </Badge>
+                    )}
+                  </div>
+
+                  {/* Working Hours Badge */}
+                  {clinic.workingHours && (
+                    <div className="flex items-center gap-1.5 mb-3">
+                      <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800">
+                        <Clock className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                        <span className="text-[10px] font-medium text-emerald-700 dark:text-emerald-400">
+                          ساعات العمل اليوم: {formatWorkingHours(clinic.workingHours)}
+                        </span>
+                      </div>
+                    </div>
+                  )}
 
                   <div className="space-y-2 text-sm text-muted-foreground">
                     {clinic.address && (
@@ -356,15 +428,10 @@ export function ClinicsPage() {
                         <span className="text-right truncate" dir="rtl">{clinic.email}</span>
                       </div>
                     )}
-                    {clinic.workingHours && (
-                      <div className="flex items-center gap-2">
-                        <Clock className="w-3.5 h-3.5 shrink-0 text-emerald-500" />
-                        <span>{formatWorkingHours(clinic.workingHours)}</span>
-                      </div>
-                    )}
                   </div>
 
-                  <div className="flex items-center gap-2 mt-4 pt-3 border-t">
+                  {/* Quick Action Buttons */}
+                  <div className="flex items-center gap-1.5 mt-4 pt-3 border-t">
                     <Button
                       variant="ghost"
                       size="sm"
@@ -375,29 +442,21 @@ export function ClinicsPage() {
                       }}
                     >
                       <Stethoscope className="w-3.5 h-3.5" />
-                      {isSelected ? 'العيادة الحالية' : 'تحديد'}
+                      {isSelected ? 'الحالية' : 'تحديد'}
                     </Button>
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="text-xs gap-1"
-                      onClick={() => toast({ title: `عرض تفاصيل ${clinic.name}` })}
-                    >
-                      <Eye className="w-3.5 h-3.5" />
-                      عرض
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="text-xs"
+                      className="text-xs gap-1 hover:text-emerald-600"
                       onClick={() => {
                         setEditingClinic(clinic)
                         setShowForm(true)
                       }}
                     >
-                      <Edit className="w-3.5 h-3.5 ml-1" />
+                      <Pencil className="w-3 h-3" />
                       تعديل
                     </Button>
+                    <div className="flex-1" />
                     <Button
                       variant="ghost"
                       size="sm"

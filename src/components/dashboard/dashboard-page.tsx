@@ -1,6 +1,6 @@
 'use client'
 
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@/stores/auth-store'
 import { useNavigationStore } from '@/stores/navigation-store'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -30,10 +30,14 @@ import {
   BarChart3,
   UserCheck,
   XCircle,
+  Phone,
+  CheckCircle,
+  X,
 } from 'lucide-react'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell } from 'recharts'
 import { ScrollText } from 'lucide-react'
 import { useLanguageStore } from '@/stores/language-store'
+import { toast } from 'sonner'
 
 const APPOINTMENT_COLORS: Record<string, string> = {
   COMPLETED: '#10b981',
@@ -152,6 +156,23 @@ export function DashboardPage() {
     enabled: !!currentClinicId,
   })
 
+  // Recent patients query for both views
+  const { data: recentPatientsData } = useQuery({
+    queryKey: ['dashboard-recent-patients', currentClinicId],
+    queryFn: async () => {
+      if (!currentClinicId) return []
+      const res = await fetch(`/api/patients?clinicId=${currentClinicId}&limit=5`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) return []
+      const data = await res.json() as any
+      return (data.patients || data || []) as Array<{ id: string; name: string; phone: string; createdAt: string }>
+    },
+    enabled: !!currentClinicId,
+  })
+
+  const recentPatients = Array.isArray(recentPatientsData) ? recentPatientsData : []
+
   const isSuperAdmin = user?.role === 'SUPER_ADMIN'
   const isDoctor = user?.role === 'DOCTOR'
 
@@ -233,7 +254,7 @@ export function DashboardPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <StatCard
             title={t('dashboard.totalDoctors')}
             value={stats?.totalDoctors ?? 0}
@@ -273,6 +294,26 @@ export function DashboardPage() {
             iconColor="text-white"
             trend={{ value: 15, isUp: true }}
             onClick={() => navigate('patients')}
+          />
+          <StatCard
+            title={t('dashboard.revenueToday')}
+            value={`${(stats?.revenueToday ?? 0).toLocaleString()} ر.س`}
+            icon={DollarSign}
+            gradient="from-green-500 to-green-600"
+            iconBg="bg-white/20"
+            iconColor="text-white"
+            trend={{ value: 10, isUp: true }}
+            onClick={() => navigate('payments')}
+          />
+          <StatCard
+            title={t('dashboard.expensesToday')}
+            value={`${(stats?.expensesToday ?? 0).toLocaleString()} ر.س`}
+            icon={TrendingDown}
+            gradient="from-red-400 to-red-500"
+            iconBg="bg-white/20"
+            iconColor="text-white"
+            trend={{ value: 3, isUp: false }}
+            onClick={() => navigate('expenses')}
           />
         </div>
 
@@ -463,6 +504,48 @@ export function DashboardPage() {
             )}
           </CardContent>
         </Card>
+
+        {/* Recent Patients Widget */}
+        <Card className="shadow-sm border-r-4 border-r-emerald-500">
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-base flex items-center gap-2">
+              <Users className="w-5 h-5 text-emerald-600" />
+              أحدث المرضى
+            </CardTitle>
+            <Button variant="ghost" size="sm" onClick={() => navigate('patients')} className="text-emerald-600">
+              عرض الكل
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {recentPatients.length > 0 ? (
+              <div className="space-y-3">
+                {recentPatients.map((p) => (
+                  <div
+                    key={p.id}
+                    className="flex items-center gap-3 p-2.5 bg-gray-50 dark:bg-gray-800/50 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+                    onClick={() => navigate('patient-detail', { id: p.id })}
+                  >
+                    <div className="w-9 h-9 rounded-full bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center text-emerald-700 dark:text-emerald-400 text-sm font-bold shrink-0">
+                      {p.name?.charAt(0) || '؟'}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium truncate">{p.name}</p>
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <Phone className="w-3 h-3" />
+                        <span dir="ltr">{p.phone}</span>
+                      </div>
+                    </div>
+                    <span className="text-xs text-muted-foreground whitespace-nowrap">
+                      {new Date(p.createdAt).toLocaleDateString('ar', { month: 'short', day: 'numeric' })}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <EmptyState icon={Users} message="لا يوجد مرضى بعد" />
+            )}
+          </CardContent>
+        </Card>
       </div>
     )
   }
@@ -620,6 +703,7 @@ export function DashboardPage() {
                     const isCompleted = apt.status === 'COMPLETED'
                     const isCancelled = apt.status === 'CANCELLED'
                     const isCurrent = apt.status === 'IN_TREATMENT' || apt.status === 'ARRIVED'
+                    const canQuickAction = apt.status === 'PENDING' || apt.status === 'CONFIRMED'
                     const dotColor = isCompleted
                       ? 'bg-emerald-500'
                       : isCancelled
@@ -658,6 +742,32 @@ export function DashboardPage() {
                               </div>
                             </div>
                           </div>
+                          {/* Quick Action Buttons for PENDING/CONFIRMED appointments */}
+                          {canQuickAction && (
+                            <div className="flex items-center gap-1.5 mt-2 pt-2 border-t border-gray-200 dark:border-gray-700">
+                              <QuickStatusButton
+                                aptId={apt.id}
+                                status="CONFIRMED"
+                                label="تأكيد"
+                                icon={CheckCircle}
+                                className="bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-900/20 dark:text-blue-400 dark:hover:bg-blue-900/30"
+                              />
+                              <QuickStatusButton
+                                aptId={apt.id}
+                                status="COMPLETED"
+                                label="إكمال"
+                                icon={CheckCircle2}
+                                className="bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-400 dark:hover:bg-emerald-900/30"
+                              />
+                              <QuickStatusButton
+                                aptId={apt.id}
+                                status="CANCELLED"
+                                label="إلغاء"
+                                icon={X}
+                                className="bg-red-50 text-red-700 hover:bg-red-100 dark:bg-red-900/20 dark:text-red-400 dark:hover:bg-red-900/30"
+                              />
+                            </div>
+                          )}
                         </div>
                       </div>
                     )
@@ -917,6 +1027,48 @@ export function DashboardPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* Recent Patients Widget - Doctor/Employee view */}
+      <Card className="shadow-sm border-r-4 border-r-emerald-500">
+        <CardHeader className="flex flex-row items-center justify-between pb-2">
+          <CardTitle className="text-base flex items-center gap-2">
+            <Users className="w-5 h-5 text-emerald-600" />
+            أحدث المرضى
+          </CardTitle>
+          <Button variant="ghost" size="sm" onClick={() => navigate('patients')} className="text-emerald-600">
+            عرض الكل
+          </Button>
+        </CardHeader>
+        <CardContent>
+          {recentPatients.length > 0 ? (
+            <div className="space-y-3">
+              {recentPatients.map((p) => (
+                <div
+                  key={p.id}
+                  className="flex items-center gap-3 p-2.5 bg-gray-50 dark:bg-gray-800/50 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+                  onClick={() => navigate('patient-detail', { id: p.id })}
+                >
+                  <div className="w-9 h-9 rounded-full bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center text-emerald-700 dark:text-emerald-400 text-sm font-bold shrink-0">
+                    {p.name?.charAt(0) || '؟'}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium truncate">{p.name}</p>
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <Phone className="w-3 h-3" />
+                      <span dir="ltr">{p.phone}</span>
+                    </div>
+                  </div>
+                  <span className="text-xs text-muted-foreground whitespace-nowrap">
+                    {new Date(p.createdAt).toLocaleDateString('ar', { month: 'short', day: 'numeric' })}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <EmptyState icon={Users} message="لا يوجد مرضى بعد" />
+          )}
+        </CardContent>
+      </Card>
     </div>
   )
 }
@@ -1058,5 +1210,63 @@ function StatusBadge({ status }: { status: string }) {
     <span className={`inline-block text-xs px-2 py-0.5 rounded-full ${info.className}`}>
       {info.label}
     </span>
+  )
+}
+
+// Quick Status Change Button for Dashboard appointments
+function QuickStatusButton({
+  aptId,
+  status,
+  label,
+  icon: Icon,
+  className,
+}: {
+  aptId: string
+  status: string
+  label: string
+  icon: React.ElementType
+  className: string
+}) {
+  const { token } = useAuthStore()
+  const queryClient = useQueryClient()
+  const mutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch(`/api/appointments/${aptId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ status }),
+      })
+      if (!res.ok) {
+        const err = await res.json()
+        throw new Error(err.error || 'فشل تحديث الموعد')
+      }
+      return res.json()
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['dashboard-today-appointments'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard-appointment-status'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] })
+      toast.success(`تم تحديث حالة الموعد إلى ${label}`)
+    },
+    onError: (error: Error) => {
+      toast.error(error.message)
+    },
+  })
+
+  return (
+    <button
+      onClick={(e) => {
+        e.stopPropagation()
+        mutation.mutate()
+      }}
+      disabled={mutation.isPending}
+      className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium transition-colors disabled:opacity-50 ${className}`}
+    >
+      <Icon className="w-3 h-3" />
+      {label}
+    </button>
   )
 }

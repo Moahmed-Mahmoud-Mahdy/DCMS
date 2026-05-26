@@ -53,6 +53,9 @@ import {
   Mail,
   Calendar,
   UserCircle,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
 } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
 import { ExportButton } from '@/components/ui/export-button'
@@ -127,6 +130,7 @@ export function PatientsPage() {
   const [showArchived, setShowArchived] = useState(false)
   const [page, setPage] = useState(1)
   const [viewMode, setViewMode] = useState<'table' | 'card'>('table')
+  const [sortConfig, setSortConfig] = useState<{ key: string; direction: 'asc' | 'desc' } | null>(null)
   const limit = 20
 
   // Stats query
@@ -238,7 +242,47 @@ export function PatientsPage() {
     },
   })
 
-  const patients = data?.patients || []
+  const rawPatients = data?.patients || []
+
+  // Apply sorting
+  const patients = useMemo(() => {
+    if (!sortConfig) return rawPatients
+    const sorted = [...rawPatients].sort((a: any, b: any) => {
+      let valA: any
+      let valB: any
+      switch (sortConfig.key) {
+        case 'name':
+          valA = (a.name || '').toLowerCase()
+          valB = (b.name || '').toLowerCase()
+          break
+        case 'phone':
+          valA = a.phone || ''
+          valB = b.phone || ''
+          break
+        case 'createdAt':
+          valA = a.createdAt ? new Date(a.createdAt).getTime() : 0
+          valB = b.createdAt ? new Date(b.createdAt).getTime() : 0
+          break
+        default:
+          return 0
+      }
+      if (valA < valB) return sortConfig.direction === 'asc' ? -1 : 1
+      if (valA > valB) return sortConfig.direction === 'asc' ? 1 : -1
+      return 0
+    })
+    return sorted
+  }, [rawPatients, sortConfig])
+
+  const handleSort = (key: string) => {
+    setSortConfig((prev) => {
+      if (prev?.key === key) {
+        return prev.direction === 'asc' ? { key, direction: 'desc' } : null
+      }
+      return { key, direction: 'asc' }
+    })
+    setPage(1)
+  }
+
   const totalPages = data ? Math.ceil(data.total / limit) : 0
 
   // Pagination range
@@ -511,10 +555,46 @@ export function PatientsPage() {
             <Table>
               <TableHeader>
                 <TableRow className="bg-muted/50 hover:bg-muted/50">
-                  <TableHead>الاسم</TableHead>
-                  <TableHead>الهاتف</TableHead>
+                  <TableHead
+                    className="cursor-pointer select-none hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-colors"
+                    onClick={() => handleSort('name')}
+                  >
+                    <span className={`inline-flex items-center gap-1 ${sortConfig?.key === 'name' ? 'text-emerald-600 dark:text-emerald-400' : ''}`}>
+                      الاسم
+                      {sortConfig?.key === 'name' ? (
+                        sortConfig.direction === 'asc' ? <ArrowUp className="w-3.5 h-3.5" /> : <ArrowDown className="w-3.5 h-3.5" />
+                      ) : (
+                        <ArrowUpDown className="w-3.5 h-3.5 opacity-40" />
+                      )}
+                    </span>
+                  </TableHead>
+                  <TableHead
+                    className="cursor-pointer select-none hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-colors"
+                    onClick={() => handleSort('phone')}
+                  >
+                    <span className={`inline-flex items-center gap-1 ${sortConfig?.key === 'phone' ? 'text-emerald-600 dark:text-emerald-400' : ''}`}>
+                      الهاتف
+                      {sortConfig?.key === 'phone' ? (
+                        sortConfig.direction === 'asc' ? <ArrowUp className="w-3.5 h-3.5" /> : <ArrowDown className="w-3.5 h-3.5" />
+                      ) : (
+                        <ArrowUpDown className="w-3.5 h-3.5 opacity-40" />
+                      )}
+                    </span>
+                  </TableHead>
                   <TableHead className="hidden lg:table-cell">البريد</TableHead>
-                  <TableHead className="hidden xl:table-cell">آخر زيارة</TableHead>
+                  <TableHead
+                    className="hidden xl:table-cell cursor-pointer select-none hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-colors"
+                    onClick={() => handleSort('createdAt')}
+                  >
+                    <span className={`inline-flex items-center gap-1 ${sortConfig?.key === 'createdAt' ? 'text-emerald-600 dark:text-emerald-400' : ''}`}>
+                      آخر زيارة
+                      {sortConfig?.key === 'createdAt' ? (
+                        sortConfig.direction === 'asc' ? <ArrowUp className="w-3.5 h-3.5" /> : <ArrowDown className="w-3.5 h-3.5" />
+                      ) : (
+                        <ArrowUpDown className="w-3.5 h-3.5 opacity-40" />
+                      )}
+                    </span>
+                  </TableHead>
                   <TableHead>الحالة</TableHead>
                   <TableHead>إجراءات</TableHead>
                 </TableRow>

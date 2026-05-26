@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useCallback } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@/stores/auth-store'
 import { useNavigationStore } from '@/stores/navigation-store'
@@ -23,7 +23,9 @@ import {
   Phone,
   Mail,
   CalendarDays,
+  CalendarPlus,
   CreditCard,
+  Printer,
   Stethoscope,
   User,
   MapPin,
@@ -36,6 +38,7 @@ import {
   Activity,
   DollarSign,
   TrendingUp,
+  CheckCircle,
 } from 'lucide-react'
 import { DentalChart, type ToothData, type ToothStatus } from '@/components/patients/dental-chart'
 import { TreatmentDialog } from '@/components/patients/treatment-dialog'
@@ -44,7 +47,7 @@ import { toast } from 'sonner'
 
 export function PatientDetailPage() {
   const { token, currentClinicId } = useAuthStore()
-  const { pageParams, goBack } = useNavigationStore()
+  const { pageParams, goBack, navigate } = useNavigationStore()
   const patientId = pageParams.id
 
   const [selectedTooth, setSelectedTooth] = useState<number | null>(null)
@@ -289,6 +292,93 @@ export function PatientDetailPage() {
     return age >= 0 ? String(age) : null
   }
 
+  // Print patient card handler - must be before early returns for hooks rule
+  const handlePrintCard = useCallback(() => {
+    if (!patient) return
+    const printWindow = window.open('', '_blank', 'width=400,height=300')
+    if (!printWindow) return
+    const clinicName = 'عيادة الأسنان'
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html dir="rtl" lang="ar">
+      <head>
+        <title>بطاقة مريض</title>
+        <style>
+          @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap');
+          * { margin: 0; padding: 0; box-sizing: border-box; }
+          body { font-family: 'Tajawal', sans-serif; padding: 20px; direction: rtl; }
+          .card { border: 2px solid #10b981; border-radius: 12px; padding: 24px; max-width: 350px; margin: auto; }
+          .header { background: linear-gradient(to left, #10b981, #14b8a6); color: white; text-align: center; padding: 16px; margin: -24px -24px 20px -24px; border-radius: 10px 10px 0 0; }
+          .header h2 { font-size: 18px; margin-bottom: 4px; }
+          .header p { font-size: 12px; opacity: 0.9; }
+          .row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px dashed #e5e7eb; }
+          .row:last-child { border-bottom: none; }
+          .label { color: #6b7280; font-size: 13px; }
+          .value { font-weight: 700; font-size: 13px; color: #1f2937; }
+          @media print { body { padding: 0; } }
+        </style>
+      </head>
+      <body>
+        <div class="card">
+          <div class="header">
+            <h2>${clinicName}</h2>
+            <p>بطاقة مريض</p>
+          </div>
+          <div class="row"><span class="label">الاسم</span><span class="value">${patient.name || '-'}</span></div>
+          <div class="row"><span class="label">الهاتف</span><span class="value">${patient.phone || '-'}</span></div>
+          <div class="row"><span class="label">رقم المريض</span><span class="value">${patient.id ? patient.id.slice(0, 8).toUpperCase() : '-'}</span></div>
+          <div class="row"><span class="label">الجنس</span><span class="value">${patient.gender === 'male' ? 'ذكر' : patient.gender === 'female' ? 'أنثى' : '-'}</span></div>
+          <div class="row"><span class="label">تاريخ التسجيل</span><span class="value">${new Date(patient.createdAt).toLocaleDateString('ar')}</span></div>
+        </div>
+        <script>window.onload=function(){window.print();}</script>
+      </body>
+      </html>
+    `)
+    printWindow.document.close()
+  }, [patient])
+
+  // Group timeline items by date - must be before early returns for hooks rule
+  const groupedTimeline = useMemo(() => {
+    const groups: Array<{
+      dateKey: string
+      dateLabel: string
+      items: typeof timeline
+    }> = []
+    const today = new Date()
+    const todayStr = today.toISOString().split('T')[0]
+    const yesterday = new Date(today)
+    yesterday.setDate(yesterday.getDate() - 1)
+    const yesterdayStr = yesterday.toISOString().split('T')[0]
+
+    for (const item of timeline) {
+      const dateKey = item.date.toISOString().split('T')[0]
+      let dateLabel: string
+      if (dateKey === todayStr) {
+        dateLabel = 'اليوم'
+      } else if (dateKey === yesterdayStr) {
+        dateLabel = 'أمس'
+      } else {
+        dateLabel = item.date.toLocaleDateString('ar', { year: 'numeric', month: 'long', day: 'numeric' })
+      }
+
+      let group = groups.find(g => g.dateKey === dateKey)
+      if (!group) {
+        group = { dateKey, dateLabel, items: [] }
+        groups.push(group)
+      }
+      group.items.push(item)
+    }
+    return groups
+  }, [timeline])
+
+  // Computed stats for summary row - must be before early returns
+  const totalPaid = (payments || []).reduce((sum, p) => sum + (p.paid || 0), 0)
+  const totalAmount = (payments || []).reduce((sum, p) => sum + (p.amount || 0), 0)
+  const totalAppointmentsCount = (appointments || []).length
+  const completedTreatmentsCount = treatments.filter((t: any) => t.status === 'treated').length
+  const totalPaymentsAmount = (payments || []).reduce((sum: number, p: any) => sum + (p.paid || 0), 0)
+  const remainingAmount = totalAmount - totalPaid
+
   if (isLoading) {
     return (
       <div className="space-y-6">
@@ -321,11 +411,18 @@ export function PatientDetailPage() {
     (a) => a.status === 'COMPLETED' || a.status === 'CANCELLED'
   )
 
-  const totalPaid = (payments || []).reduce((sum, p) => sum + (p.paid || 0), 0)
-  const totalAmount = (payments || []).reduce((sum, p) => sum + (p.amount || 0), 0)
   const totalRemaining = totalAmount - totalPaid
   const paymentProgress = totalAmount > 0 ? Math.round((totalPaid / totalAmount) * 100) : 0
   const age = calculateAge(patient.dateOfBirth)
+
+  // Format time to 12h Arabic format
+  const formatTimeArabic = (date: Date) => {
+    const hours = date.getHours()
+    const minutes = date.getMinutes()
+    const period = hours >= 12 ? 'م' : 'ص'
+    const displayHours = hours % 12 || 12
+    return `${displayHours}:${minutes.toString().padStart(2, '0')} ${period}`
+  }
 
   return (
     <div className="space-y-6">
@@ -338,6 +435,90 @@ export function PatientDetailPage() {
         <Badge variant={patient.isArchived ? 'secondary' : 'default'} className={patient.isArchived ? '' : 'bg-emerald-100 text-emerald-700'}>
           {patient.isArchived ? 'مؤرشف' : 'نشط'}
         </Badge>
+      </div>
+
+      {/* Quick Action Buttons Bar */}
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="outline"
+          className="gap-2 border-emerald-200 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-400 dark:hover:bg-emerald-900/20"
+          onClick={() => navigate('appointments')}
+        >
+          <CalendarPlus className="w-4 h-4" />
+          حجز موعد
+        </Button>
+        <Button
+          variant="outline"
+          className="gap-2 border-emerald-200 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-400 dark:hover:bg-emerald-900/20"
+          onClick={() => navigate('payments')}
+        >
+          <CreditCard className="w-4 h-4" />
+          إضافة دفعة
+        </Button>
+        <Button
+          variant="outline"
+          className="gap-2 border-emerald-200 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-400 dark:hover:bg-emerald-900/20"
+          onClick={handlePrintCard}
+        >
+          <Printer className="w-4 h-4" />
+          طباعة بطاقة
+        </Button>
+        <Button
+          variant="outline"
+          className="gap-2 border-emerald-200 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-400 dark:hover:bg-emerald-900/20"
+          onClick={() => navigate('patients')}
+        >
+          <Pencil className="w-4 h-4" />
+          تعديل البيانات
+        </Button>
+      </div>
+
+      {/* Patient Summary Stats Row */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <Card className="shadow-sm border-r-4 border-r-emerald-500">
+          <CardContent className="p-3 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 flex items-center justify-center">
+              <CalendarDays className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">إجمالي المواعيد</p>
+              <p className="text-lg font-bold">{totalAppointmentsCount}</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card className="shadow-sm border-r-4 border-r-green-500">
+          <CardContent className="p-3 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-green-50 dark:bg-green-900/30 flex items-center justify-center">
+              <CheckCircle className="w-5 h-5 text-green-600 dark:text-green-400" />
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">العلاجات المكتملة</p>
+              <p className="text-lg font-bold">{completedTreatmentsCount}</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card className="shadow-sm border-r-4 border-r-teal-500">
+          <CardContent className="p-3 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-teal-50 dark:bg-teal-900/30 flex items-center justify-center">
+              <DollarSign className="w-5 h-5 text-teal-600 dark:text-teal-400" />
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">إجمالي المدفوعات</p>
+              <p className="text-lg font-bold">{totalPaymentsAmount.toLocaleString()} <span className="text-xs font-normal">ر.س</span></p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card className={`shadow-sm border-r-4 ${remainingAmount > 0 ? 'border-r-red-500' : 'border-r-emerald-500'}`}>
+          <CardContent className="p-3 flex items-center gap-3">
+            <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${remainingAmount > 0 ? 'bg-red-50 dark:bg-red-900/30' : 'bg-emerald-50 dark:bg-emerald-900/30'}`}>
+              <AlertTriangle className={`w-5 h-5 ${remainingAmount > 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}`} />
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">المتبقي</p>
+              <p className={`text-lg font-bold ${remainingAmount > 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}`}>{remainingAmount.toLocaleString()} <span className="text-xs font-normal">ر.س</span></p>
+            </div>
+          </CardContent>
+        </Card>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -671,64 +852,88 @@ export function PatientDetailPage() {
               )}
             </TabsContent>
 
-            {/* Timeline Tab */}
+            {/* Enhanced Timeline Tab */}
             <TabsContent value="timeline" className="mt-4">
               {timeline.length === 0 ? (
                 <EmptyState icon={Activity} message="لا توجد أنشطة مسجلة" />
               ) : (
                 <Card className="shadow-sm">
                   <CardContent className="p-6">
-                    <div className="relative">
-                      {/* Timeline vertical line */}
-                      <div className="absolute top-0 bottom-0 right-[19px] w-0.5 bg-gradient-to-b from-emerald-300 via-teal-300 to-muted dark:from-emerald-700 dark:via-teal-700" />
-
-                      <div className="space-y-6">
-                        {timeline.map((item) => {
-                          const Icon = item.icon
-                          return (
-                            <div key={item.id} className="relative flex gap-4 group">
-                              {/* Timeline dot */}
-                              <div className={`relative z-10 w-10 h-10 rounded-full ${item.bgColor} flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform`}>
-                                <Icon className={`w-5 h-5 ${item.color}`} />
-                              </div>
-
-                              {/* Timeline content */}
-                              <div className="flex-1 pb-1">
-                                <div className="flex items-center gap-2 flex-wrap">
-                                  <p className="font-medium text-sm">{item.description}</p>
-                                  {item.status && (
-                                    <Badge
-                                      variant="secondary"
-                                      className={`text-xs ${
-                                        item.type === 'appointment'
-                                          ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'
-                                          : item.type === 'treatment'
-                                            ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400'
-                                            : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'
-                                      }`}
-                                    >
-                                      {item.status}
-                                    </Badge>
-                                  )}
-                                </div>
-                                <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
-                                  <Clock className="w-3 h-3" />
-                                  {item.date.toLocaleDateString('ar', {
-                                    year: 'numeric',
-                                    month: 'long',
-                                    day: 'numeric',
-                                  })}
-                                  {' • '}
-                                  {item.date.toLocaleTimeString('ar', {
-                                    hour: '2-digit',
-                                    minute: '2-digit',
-                                  })}
-                                </p>
-                              </div>
+                    <div className="space-y-6">
+                      {groupedTimeline.map((group, groupIdx) => (
+                        <div key={group.dateKey}>
+                          {/* Date Header */}
+                          <div className="flex items-center gap-3 mb-4">
+                            <div className="flex items-center justify-center w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-900/30">
+                              <CalendarDays className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                             </div>
-                          )
-                        })}
-                      </div>
+                            <h4 className={`text-sm font-bold ${
+                              group.dateLabel === 'اليوم'
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : group.dateLabel === 'أمس'
+                                  ? 'text-teal-600 dark:text-teal-400'
+                                  : 'text-foreground'
+                            }`}>
+                              {group.dateLabel}
+                            </h4>
+                            <div className="flex-1 h-px bg-border" />
+                            <span className="text-xs text-muted-foreground">{group.items.length} نشاط</span>
+                          </div>
+
+                          {/* Items within this date group */}
+                          <div className="relative">
+                            {/* Connecting dashed line for group */}
+                            {group.items.length > 1 && (
+                              <div className="absolute top-0 bottom-0 right-[19px] w-0.5 border-r-2 border-dashed border-emerald-200 dark:border-emerald-800" />
+                            )}
+
+                            <div className="space-y-4">
+                              {group.items.map((item, itemIdx) => {
+                                const Icon = item.icon
+                                return (
+                                  <div
+                                    key={item.id}
+                                    className="relative flex gap-4 group"
+                                    style={{
+                                      animation: `fadeInUp 0.4s ease-out ${groupIdx * 100 + itemIdx * 80}ms both`,
+                                    }}
+                                  >
+                                    {/* Timeline dot */}
+                                    <div className={`relative z-10 w-10 h-10 rounded-full ${item.bgColor} flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform`}>
+                                      <Icon className={`w-5 h-5 ${item.color}`} />
+                                    </div>
+
+                                    {/* Timeline content */}
+                                    <div className="flex-1 pb-1">
+                                      <div className="flex items-center gap-2 flex-wrap">
+                                        <p className="font-medium text-sm">{item.description}</p>
+                                        {item.status && (
+                                          <Badge
+                                            variant="secondary"
+                                            className={`text-xs ${
+                                              item.type === 'appointment'
+                                                ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'
+                                                : item.type === 'treatment'
+                                                  ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400'
+                                                  : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'
+                                            }`}
+                                          >
+                                            {item.status}
+                                          </Badge>
+                                        )}
+                                      </div>
+                                      <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
+                                        <Clock className="w-3 h-3" />
+                                        {formatTimeArabic(item.date)}
+                                      </p>
+                                    </div>
+                                  </div>
+                                )
+                              })}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   </CardContent>
                 </Card>

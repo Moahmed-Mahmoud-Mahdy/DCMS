@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@/stores/auth-store'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -60,8 +60,11 @@ import {
   ArrowRightLeft,
   Download,
   Share2,
+  Search,
+  Stethoscope,
+  User,
 } from 'lucide-react'
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts'
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell } from 'recharts'
 import { toast } from '@/hooks/use-toast'
 import { ExportButton } from '@/components/ui/export-button'
 import { InvoiceTemplate } from '@/components/finance/invoice-template'
@@ -232,7 +235,7 @@ export function FinancePage() {
           <CardHeader className="pb-2">
             <CardTitle className="text-lg flex items-center gap-2">
               <BarChart3 className="w-5 h-5 text-emerald-600" />
-              الإيرادات الشهرية
+              مقارنة شهرية
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -269,7 +272,7 @@ export function FinancePage() {
           </CardContent>
         </Card>
 
-        {/* Payment Method Distribution */}
+        {/* Payment Method Distribution - Donut Chart + Details */}
         <Card className="shadow-sm">
           <CardHeader className="pb-2">
             <CardTitle className="text-lg flex items-center gap-2">
@@ -279,44 +282,88 @@ export function FinancePage() {
           </CardHeader>
           <CardContent>
             {financeStats?.methodDistribution ? (
-              <div className="space-y-5">
-                {(() => {
-                  const dist = financeStats.methodDistribution
-                  const total = dist.cash.count + dist.card.count + dist.transfer.count || 1
-                  const methods = [
-                    { key: 'cash', label: 'نقدي', icon: Banknote, total: dist.cash.total, count: dist.cash.count, color: 'emerald', bgClass: 'bg-emerald-500', barBg: 'bg-emerald-100 dark:bg-emerald-900/30', barFill: 'bg-emerald-500' },
-                    { key: 'card', label: 'بطاقة', icon: CardIcon, total: dist.card.total, count: dist.card.count, color: 'blue', bgClass: 'bg-blue-500', barBg: 'bg-blue-100 dark:bg-blue-900/30', barFill: 'bg-blue-500' },
-                    { key: 'transfer', label: 'تحويل', icon: ArrowRightLeft, total: dist.transfer.total, count: dist.transfer.count, color: 'amber', bgClass: 'bg-amber-500', barBg: 'bg-amber-100 dark:bg-amber-900/30', barFill: 'bg-amber-500' },
-                  ]
-                  return methods.map((m) => {
-                    const pct = Math.round((m.count / total) * 100)
-                    return (
-                      <div key={m.key} className="space-y-2">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2">
-                            <div className={`w-8 h-8 rounded-lg ${m.bgClass} text-white flex items-center justify-center`}>
-                              <m.icon className="w-4 h-4" />
+              <div className="space-y-4">
+                {/* Donut Pie Chart */}
+                <div className="flex justify-center">
+                  <ResponsiveContainer width="100%" height={160}>
+                    <PieChart>
+                      <Pie
+                        data={[
+                          { name: 'نقدي', value: financeStats.methodDistribution.cash.count, total: financeStats.methodDistribution.cash.total, color: '#10b981' },
+                          { name: 'بطاقة', value: financeStats.methodDistribution.card.count, total: financeStats.methodDistribution.card.total, color: '#3b82f6' },
+                          { name: 'تحويل', value: financeStats.methodDistribution.transfer.count, total: financeStats.methodDistribution.transfer.total, color: '#f59e0b' },
+                        ].filter(d => d.value > 0)}
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={45}
+                        outerRadius={65}
+                        paddingAngle={3}
+                        dataKey="value"
+                        strokeWidth={0}
+                      >
+                        {[
+                          { color: '#10b981' },
+                          { color: '#3b82f6' },
+                          { color: '#f59e0b' },
+                        ].map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={entry.color} />
+                        ))}
+                      </Pie>
+                      <Tooltip
+                        contentStyle={{
+                          borderRadius: '8px',
+                          border: '1px solid #e5e7eb',
+                          direction: 'rtl',
+                          fontSize: '12px',
+                        }}
+                        formatter={(value: number, name: string, props: any) => [
+                          `${value} عملية - ${props.payload.total.toLocaleString()} ر.س`,
+                          name
+                        ]}
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+                {/* Method Details with progress bars */}
+                <div className="space-y-3">
+                  {(() => {
+                    const dist = financeStats.methodDistribution
+                    const total = dist.cash.count + dist.card.count + dist.transfer.count || 1
+                    const methods = [
+                      { key: 'cash', label: 'نقدي', icon: Banknote, total: dist.cash.total, count: dist.cash.count, bgClass: 'bg-emerald-500', barBg: 'bg-emerald-100 dark:bg-emerald-900/30', barFill: 'bg-emerald-500' },
+                      { key: 'card', label: 'بطاقة', icon: CardIcon, total: dist.card.total, count: dist.card.count, bgClass: 'bg-blue-500', barBg: 'bg-blue-100 dark:bg-blue-900/30', barFill: 'bg-blue-500' },
+                      { key: 'transfer', label: 'تحويل', icon: ArrowRightLeft, total: dist.transfer.total, count: dist.transfer.count, bgClass: 'bg-amber-500', barBg: 'bg-amber-100 dark:bg-amber-900/30', barFill: 'bg-amber-500' },
+                    ]
+                    return methods.map((m) => {
+                      const pct = Math.round((m.count / total) * 100)
+                      return (
+                        <div key={m.key} className="space-y-1.5">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <div className={`w-6 h-6 rounded-md ${m.bgClass} text-white flex items-center justify-center`}>
+                                <m.icon className="w-3 h-3" />
+                              </div>
+                              <div>
+                                <p className="text-xs font-medium">{m.label}</p>
+                                <p className="text-[10px] text-muted-foreground">{m.count} عملية</p>
+                              </div>
                             </div>
-                            <div>
-                              <p className="text-sm font-medium">{m.label}</p>
-                              <p className="text-xs text-muted-foreground">{m.count} عملية</p>
+                            <div className="text-left">
+                              <p className="text-xs font-bold">{m.total.toLocaleString()} ر.س</p>
+                              <p className="text-[10px] text-muted-foreground">{pct}%</p>
                             </div>
                           </div>
-                          <div className="text-left">
-                            <p className="text-sm font-bold">{m.total.toLocaleString()} ر.س</p>
-                            <p className="text-xs text-muted-foreground">{pct}%</p>
+                          <div className={`w-full h-1.5 rounded-full ${m.barBg}`}>
+                            <div
+                              className={`h-full rounded-full ${m.barFill} transition-all duration-500`}
+                              style={{ width: `${pct}%` }}
+                            />
                           </div>
                         </div>
-                        <div className={`w-full h-2 rounded-full ${m.barBg}`}>
-                          <div
-                            className={`h-full rounded-full ${m.barFill} transition-all duration-500`}
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-                      </div>
-                    )
-                  })
-                })()}
+                      )
+                    })
+                  })()}
+                </div>
               </div>
             ) : (
               <div className="h-[200px] flex items-center justify-center text-muted-foreground">
@@ -756,14 +803,15 @@ function ReceiptDialog({ payment, open, onOpenChange }: {
 }
 
 // ==========================================
-// Payment Form Dialog
+// Enhanced Payment Form Dialog
 // ==========================================
 
 function PaymentFormDialog({ open, onOpenChange, onSubmit, isPending }: {
   open: boolean; onOpenChange: (o: boolean) => void; onSubmit: (d: any) => void; isPending: boolean
 }) {
   const { token, currentClinicId } = useAuthStore()
-  const [form, setForm] = useState({ patientId: '', amount: 0, paid: 0, method: 'cash', notes: '' })
+  const [form, setForm] = useState({ patientId: '', serviceId: '', amount: 0, paid: 0, method: 'cash', notes: '' })
+  const [patientSearch, setPatientSearch] = useState('')
 
   const { data: patients } = useQuery({
     queryKey: ['patients-list', currentClinicId],
@@ -778,59 +826,244 @@ function PaymentFormDialog({ open, onOpenChange, onSubmit, isPending }: {
     enabled: !!currentClinicId,
   })
 
+  const { data: services } = useQuery({
+    queryKey: ['services-list', currentClinicId],
+    queryFn: async () => {
+      const res = await fetch(`/api/services?clinicId=${currentClinicId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) return []
+      return res.json() as Promise<any[]>
+    },
+    enabled: !!currentClinicId,
+  })
+
+  // Filter patients by search
+  const filteredPatients = useMemo(() => {
+    const all = patients || []
+    if (!patientSearch.trim()) return all
+    const q = patientSearch.toLowerCase()
+    return all.filter((p: any) =>
+      p.name?.toLowerCase().includes(q) || p.phone?.includes(q)
+    )
+  }, [patients, patientSearch])
+
+  // Selected service for price preview
+  const selectedService = useMemo(() => {
+    if (!form.serviceId) return null
+    return (services || []).find((s: any) => s.id === form.serviceId) || null
+  }, [services, form.serviceId])
+
+  // Selected patient for preview
+  const selectedPatient = useMemo(() => {
+    if (!form.patientId) return null
+    return (patients || []).find((p: any) => p.id === form.patientId) || null
+  }, [patients, form.patientId])
+
+  // Auto-fill amount from service price
+  const handleServiceChange = (serviceId: string) => {
+    const svc = (services || []).find((s: any) => s.id === serviceId)
+    if (svc) {
+      setForm(prev => ({ ...prev, serviceId, amount: svc.price }))
+    } else {
+      setForm(prev => ({ ...prev, serviceId }))
+    }
+  }
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     onSubmit({ ...form, remaining: form.amount - form.paid })
   }
 
+  // Reset form on close
+  const handleOpenChange = (open: boolean) => {
+    if (!open) {
+      setForm({ patientId: '', serviceId: '', amount: 0, paid: 0, method: 'cash', notes: '' })
+      setPatientSearch('')
+    }
+    onOpenChange(open)
+  }
+
+  const paymentMethods = [
+    { value: 'cash', label: 'نقدي', icon: Banknote, color: 'text-emerald-600 bg-emerald-50 border-emerald-200 dark:text-emerald-400 dark:bg-emerald-900/20 dark:border-emerald-800' },
+    { value: 'card', label: 'بطاقة', icon: CardIcon, color: 'text-blue-600 bg-blue-50 border-blue-200 dark:text-blue-400 dark:bg-blue-900/20 dark:border-blue-800' },
+    { value: 'transfer', label: 'تحويل', icon: ArrowRightLeft, color: 'text-amber-600 bg-amber-50 border-amber-200 dark:text-amber-400 dark:bg-amber-900/20 dark:border-amber-800' },
+  ]
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md" dir="rtl">
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent className="max-w-lg" dir="rtl">
         <DialogHeader>
-          <DialogTitle>إضافة دفعة</DialogTitle>
-          <DialogDescription className="sr-only">نموذج إضافة دفعة جديدة</DialogDescription>
+          <DialogTitle className="flex items-center gap-2">
+            <Plus className="w-5 h-5 text-emerald-600" />
+            دفعة جديدة
+          </DialogTitle>
+          <DialogDescription className="sr-only">نموذج إضافة دفعة جديدة مع اختيار الخدمة والمريض</DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Patient Search + Select */}
           <div className="space-y-2">
-            <Label>المريض</Label>
+            <Label className="flex items-center gap-1.5">
+              <User className="w-3.5 h-3.5 text-emerald-600" />
+              المريض
+            </Label>
+            <div className="relative">
+              <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+              <Input
+                placeholder="بحث بالاسم أو الهاتف..."
+                value={patientSearch}
+                onChange={(e) => setPatientSearch(e.target.value)}
+                className="pr-9 mb-2"
+              />
+            </div>
             <Select value={form.patientId} onValueChange={(v) => setForm({ ...form, patientId: v })}>
-              <SelectTrigger><SelectValue placeholder="اختر المريض" /></SelectTrigger>
-              <SelectContent>
-                {(patients || []).map((p: any) => (
-                  <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+              <SelectTrigger>
+                <SelectValue placeholder="اختر المريض" />
+              </SelectTrigger>
+              <SelectContent className="max-h-48">
+                {filteredPatients.map((p: any) => (
+                  <SelectItem key={p.id} value={p.id}>
+                    <div className="flex items-center gap-2">
+                      <div className="w-6 h-6 rounded-full bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 flex items-center justify-center text-[10px] font-bold">
+                        {p.name?.charAt(0)}
+                      </div>
+                      <span>{p.name}</span>
+                      {p.phone && <span className="text-muted-foreground text-xs" dir="ltr">{p.phone}</span>}
+                    </div>
+                  </SelectItem>
                 ))}
               </SelectContent>
             </Select>
+            {selectedPatient && (
+              <div className="flex items-center gap-2 p-2 rounded-lg bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800">
+                <div className="w-8 h-8 rounded-full bg-emerald-200 dark:bg-emerald-800 text-emerald-700 dark:text-emerald-300 flex items-center justify-center text-sm font-bold">
+                  {selectedPatient.name?.charAt(0)}
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-emerald-700 dark:text-emerald-300">{selectedPatient.name}</p>
+                  {selectedPatient.phone && <p className="text-xs text-emerald-600/70 dark:text-emerald-400/70" dir="ltr">{selectedPatient.phone}</p>}
+                </div>
+              </div>
+            )}
           </div>
+
+          {/* Service Selection */}
+          <div className="space-y-2">
+            <Label className="flex items-center gap-1.5">
+              <Stethoscope className="w-3.5 h-3.5 text-emerald-600" />
+              الخدمة
+            </Label>
+            <Select value={form.serviceId} onValueChange={handleServiceChange}>
+              <SelectTrigger>
+                <SelectValue placeholder="اختر الخدمة (اختياري)" />
+              </SelectTrigger>
+              <SelectContent className="max-h-48">
+                {(services || []).map((s: any) => (
+                  <SelectItem key={s.id} value={s.id}>
+                    <div className="flex items-center justify-between gap-3 w-full">
+                      <span>{s.name}</span>
+                      <span className="text-xs text-emerald-600 font-semibold">{s.price?.toLocaleString()} ر.س</span>
+                    </div>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {selectedService && (
+              <div className="p-2.5 rounded-lg bg-gradient-to-l from-emerald-50 to-teal-50 dark:from-emerald-900/20 dark:to-teal-900/20 border border-emerald-200 dark:border-emerald-800">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Stethoscope className="w-4 h-4 text-emerald-600" />
+                    <span className="text-sm font-medium">{selectedService.name}</span>
+                  </div>
+                  <div className="flex items-center gap-3 text-xs">
+                    {selectedService.duration && (
+                      <span className="flex items-center gap-1 text-muted-foreground">
+                        <Clock className="w-3 h-3" />
+                        {selectedService.duration} دقيقة
+                      </span>
+                    )}
+                    <span className="font-bold text-emerald-600">{selectedService.price?.toLocaleString()} ر.س</span>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Amount and Paid */}
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label>المبلغ</Label>
-              <Input type="number" value={form.amount} onChange={(e) => setForm({ ...form, amount: parseFloat(e.target.value) || 0 })} dir="ltr" />
+              <div className="relative">
+                <Input
+                  type="number"
+                  value={form.amount || ''}
+                  onChange={(e) => setForm({ ...form, amount: parseFloat(e.target.value) || 0 })}
+                  dir="ltr"
+                  placeholder="0"
+                />
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">ر.س</span>
+              </div>
             </div>
             <div className="space-y-2">
               <Label>المدفوع</Label>
-              <Input type="number" value={form.paid} onChange={(e) => setForm({ ...form, paid: parseFloat(e.target.value) || 0 })} dir="ltr" />
+              <div className="relative">
+                <Input
+                  type="number"
+                  value={form.paid || ''}
+                  onChange={(e) => setForm({ ...form, paid: parseFloat(e.target.value) || 0 })}
+                  dir="ltr"
+                  placeholder="0"
+                />
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">ر.س</span>
+              </div>
             </div>
           </div>
+
+          {/* Remaining display */}
+          {form.amount > 0 && (
+            <div className="flex items-center justify-between p-2 rounded-lg bg-orange-50 dark:bg-orange-900/15 border border-orange-200 dark:border-orange-800">
+              <span className="text-xs text-orange-600 dark:text-orange-400">المتبقي</span>
+              <span className="text-sm font-bold text-orange-600 dark:text-orange-400">{(form.amount - form.paid).toLocaleString()} ر.س</span>
+            </div>
+          )}
+
+          {/* Payment Method Selection with icons */}
           <div className="space-y-2">
             <Label>طريقة الدفع</Label>
-            <Select value={form.method} onValueChange={(v) => setForm({ ...form, method: v })}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="cash">نقدي</SelectItem>
-                <SelectItem value="card">بطاقة</SelectItem>
-                <SelectItem value="transfer">تحويل</SelectItem>
-              </SelectContent>
-            </Select>
+            <div className="grid grid-cols-3 gap-2">
+              {paymentMethods.map((m) => (
+                <button
+                  key={m.value}
+                  type="button"
+                  onClick={() => setForm({ ...form, method: m.value })}
+                  className={`flex flex-col items-center gap-1.5 p-3 rounded-lg border-2 transition-all duration-200 ${
+                    form.method === m.value
+                      ? m.color + ' ring-1 ring-offset-1'
+                      : 'border-transparent bg-muted/30 hover:bg-muted/50'
+                  }`}
+                >
+                  <m.icon className="w-5 h-5" />
+                  <span className="text-xs font-medium">{m.label}</span>
+                </button>
+              ))}
+            </div>
           </div>
+
+          {/* Notes */}
           <div className="space-y-2">
             <Label>ملاحظات</Label>
-            <Textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} rows={2} />
+            <Textarea
+              value={form.notes}
+              onChange={(e) => setForm({ ...form, notes: e.target.value })}
+              rows={2}
+              placeholder="ملاحظات إضافية..."
+            />
           </div>
+
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>إلغاء</Button>
-            <Button type="submit" className="bg-emerald-600 hover:bg-emerald-700" disabled={isPending}>
-              {isPending ? 'جاري الحفظ...' : 'إنشاء'}
+            <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>إلغاء</Button>
+            <Button type="submit" className="bg-emerald-600 hover:bg-emerald-700" disabled={isPending || !form.patientId}>
+              {isPending ? 'جاري الحفظ...' : 'إنشاء الدفعة'}
             </Button>
           </DialogFooter>
         </form>
