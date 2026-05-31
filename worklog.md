@@ -3266,3 +3266,38 @@ Stage Summary:
 - Role creation and update with permissions now works correctly
 - Removed unsupported `skipDuplicates` Prisma option from both API routes
 - No more "فشل تحديث الدور" error
+
+---
+Task ID: 10
+Agent: Main Agent
+Task: Fix doctor/employee creation issues, hide demo accounts, fix user management
+
+Work Log:
+- Deleted user Ahmed (Ahmed@dcms.com) from database along with employee record
+- Fixed email case sensitivity bug: doctors/employees created with mixed-case emails couldn't log in because login does toLowerCase() but creation didn't. Fixed in 4 files:
+  - /api/doctors/route.ts - email normalized to lowercase
+  - /api/employees/route.ts - email normalized to lowercase
+  - /api/doctors/[id]/route.ts - email normalized on update
+  - /api/employees/[id]/route.ts - email normalized on update
+- Hidden demo accounts from login page UI (removed collapsible demo credentials section)
+  - Accounts still exist in database: admin@dcms.com, doctor@dcms.com, receptionist@dcms.com
+  - Removed unused imports (ChevronDown, ChevronUp, showDemo state)
+- Added Sonner Toaster to layout.tsx for pages using sonner toast (users-page, dashboard, treatment-dialog, etc.)
+  - Previous: only custom Toaster from @/components/ui/toaster was in layout
+  - Now: both Toaster + SonnerToaster with richColors, top-center, RTL
+- Created POST /api/users endpoint for admin user creation (SUPER_ADMIN only)
+  - Supports all 3 roles: SUPER_ADMIN, DOCTOR, EMPLOYEE
+  - Creates associated Doctor/Employee records in transaction
+  - Previous: users-page was sending to /api/auth/register which only accepted DOCTOR/EMPLOYEE
+- Changed users-page.tsx to use /api/users instead of /api/auth/register
+- Fixed role change in PUT /api/users/[id] - now properly creates/deletes Doctor/Employee records when role changes
+  - Previous: changing role only updated the User.role field, leaving orphan records
+  - Now: deletes old Doctor/Employee record, creates new one for the new role
+
+Stage Summary:
+- Doctor/employee creation now works correctly with email normalization
+- Demo accounts hidden from UI but still accessible
+- User management page now uses proper admin API endpoint
+- Role changes properly manage associated records
+- Sonner toast notifications now visible across all pages
+- Zero lint errors, zero runtime errors

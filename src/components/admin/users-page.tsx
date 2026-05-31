@@ -523,7 +523,7 @@ function AddUserDialog({
 
   const createMutation = useMutation({
     mutationFn: async () => {
-      const res = await fetch('/api/auth/register', {
+      const res = await fetch('/api/users', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
