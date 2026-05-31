@@ -15,7 +15,7 @@ export async function PUT(
   try {
     const { id } = await params
     const body = await request.json()
-    const { name, email, password, specialty, licenseNo, isActive } = body
+    const { name, email, password, phone, specialty, licenseNo, isActive } = body
 
     // Check doctor exists
     const doctor = await db.doctor.findUnique({
@@ -31,6 +31,7 @@ export async function PUT(
     const updateData: any = {}
     if (name?.trim()) updateData.name = name.trim()
     if (email?.trim()) updateData.email = email.toLowerCase().trim()
+    if (phone !== undefined) updateData.phone = phone?.trim() || null
     if (typeof isActive === 'boolean') updateData.isActive = isActive
 
     // Update password if provided

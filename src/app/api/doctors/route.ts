@@ -56,7 +56,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = await request.json()
-    const { name, email, password, specialty, licenseNo } = body
+    const { name, email, password, phone, specialty, licenseNo } = body
 
     if (!name?.trim() || !email?.trim() || !password) {
       return NextResponse.json({ error: 'الاسم والبريد وكلمة المرور مطلوبون' }, { status: 400 })
@@ -78,6 +78,7 @@ export async function POST(request: NextRequest) {
         email: normalizedEmail,
         name: name.trim(),
         passwordHash,
+        phone: phone?.trim() || null,
         role: 'DOCTOR',
       },
     })

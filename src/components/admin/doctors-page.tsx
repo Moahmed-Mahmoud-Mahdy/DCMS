@@ -298,7 +298,7 @@ export function DoctorsPage() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <h3 className="font-bold text-white text-lg truncate">
-                      د. {doc.user?.name || '-'}
+                      {doc.user?.name?.startsWith('د.') ? doc.user.name : `د. ${doc.user?.name || '-'}`}
                     </h3>
                     {doc.specialty && (
                       <Badge className="bg-white/20 text-white border-0 text-xs mt-0.5 hover:bg-white/30">
@@ -509,6 +509,7 @@ function DoctorFormDialog({
     name: '',
     email: '',
     password: '',
+    phone: '',
     specialty: '',
     licenseNo: '',
   })
@@ -523,11 +524,12 @@ function DoctorFormDialog({
         name: doctor.user?.name || '',
         email: doctor.user?.email || '',
         password: '',
+        phone: doctor.user?.phone || '',
         specialty: doctor.specialty || '',
         licenseNo: doctor.licenseNo || '',
       })
     } else {
-      setForm({ name: '', email: '', password: '', specialty: '', licenseNo: '' })
+      setForm({ name: '', email: '', password: '', phone: '', specialty: '', licenseNo: '' })
     }
   }
   if (!open && prevOpen) {
@@ -559,8 +561,17 @@ function DoctorFormDialog({
             <Input
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
-              placeholder="د. أحمد محمد"
+              placeholder="أحمد محمد"
               required
+            />
+          </div>
+          <div className="space-y-2">
+            <Label>رقم الهاتف</Label>
+            <Input
+              value={form.phone}
+              onChange={(e) => setForm({ ...form, phone: e.target.value })}
+              placeholder="01XXXXXXXXX"
+              dir="ltr"
             />
           </div>
           <div className="space-y-2">
